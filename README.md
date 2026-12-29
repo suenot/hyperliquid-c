@@ -14,7 +14,7 @@ Checked on 2026-12-29:
 | Market data, account data, orders | code exists, does not compile |
 | WebSocket | placeholder, no connection is opened |
 | Tests | no test target builds |
-| CI | workflows exist and have never run |
+| CI | workflows fail while setting up the runners |
 
 ## Contribute
 
