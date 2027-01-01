@@ -295,3 +295,12 @@ int eip712_sign_agent(const char *domain_name,
     return 0;
 }
 
+int hl_sign_l1_action(const uint8_t connection_id[32],
+                      bool testnet,
+                      const char *private_key_hex,
+                      uint8_t signature_out[65]) {
+    // The network is part of the signed message, the chain id is 1337 on both
+    const char *source = testnet ? "b" : "a";
+    return eip712_sign_agent("Exchange", 1337, source, connection_id,
+                             private_key_hex, signature_out);
+}

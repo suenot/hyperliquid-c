@@ -100,6 +100,14 @@ hl_error_t hl_place_order(hl_client_t* client,
         return HL_ERROR_INVALID_PARAMS;
     }
     
+    // Format price and size as strings
+    char price_str[64], size_str[64];
+    if (hl_format_wire_number(request->price, price_str, sizeof(price_str)) != 0 ||
+        hl_format_wire_number(request->quantity, size_str, sizeof(size_str)) != 0) {
+        snprintf(result->error, sizeof(result->error), "Price or size has more than 8 decimals");
+        return HL_ERROR_INVALID_PARAMS;
+    }
+
     // Lock mutex for thread safety
     pthread_mutex_lock(mutex);
     
@@ -110,11 +118,6 @@ hl_error_t hl_place_order(hl_client_t* client,
         snprintf(result->error, sizeof(result->error), "Unknown symbol: %s", request->symbol);
         return HL_ERROR_INVALID_SYMBOL;
     }
-    
-    // Format price and size as strings
-    char price_str[64], size_str[64];
-    snprintf(price_str, sizeof(price_str), "%g", request->price);
-    snprintf(size_str, sizeof(size_str), "%g", request->quantity);
     
     // Build order structure
     hl_wire_order_t order = {
@@ -139,8 +142,7 @@ hl_error_t hl_place_order(hl_client_t* client,
     
     // Sign with EIP-712
     uint8_t signature[65];
-    const char *source = testnet ? "b" : "a";
-    if (eip712_sign_agent("Exchange", 1337, source, connection_id, key, signature) != 0) {
+    if (hl_sign_l1_action(connection_id, testnet, key, signature) != 0) {
         pthread_mutex_unlock(mutex);
         snprintf(result->error, sizeof(result->error), "Failed to sign order");
         return HL_ERROR_SIGNATURE;
@@ -280,8 +282,7 @@ hl_error_t hl_cancel_order(hl_client_t* client,
     
     // Sign with EIP-712
     uint8_t signature[65];
-    const char *source = testnet ? "b" : "a";
-    if (eip712_sign_agent("Exchange", 1337, source, connection_id, key, signature) != 0) {
+    if (hl_sign_l1_action(connection_id, testnet, key, signature) != 0) {
         pthread_mutex_unlock(mutex);
         snprintf(result->error, sizeof(result->error), "Failed to sign cancel");
         return HL_ERROR_SIGNATURE;

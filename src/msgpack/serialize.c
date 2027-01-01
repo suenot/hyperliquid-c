@@ -1,9 +1,36 @@
 #include "hl_msgpack.h"
 #include "hl_crypto_internal.h"
 #include <msgpack.h>
+#include <math.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+int hl_format_wire_number(double value, char *out, size_t out_size) {
+    if (!out || !isfinite(value)) {
+        return -1;
+    }
+
+    int len = snprintf(out, out_size, "%.8f", value);
+    if (len < 0 || (size_t)len >= out_size) {
+        return -1;
+    }
+    if (fabs(strtod(out, NULL) - value) >= 1e-12) {
+        return -1;
+    }
+
+    // The locale can set another decimal separator
+    out[len - 9] = '.';
+
+    while (out[len - 1] == '0') {
+        len--;
+    }
+    if (out[len - 1] == '.') {
+        len--;
+    }
+    out[len] = '\0';
+    return 0;
+}
 
 // Pack order limit type
 static void pack_limit(msgpack_packer *pk, const hl_wire_limit_t *limit) {

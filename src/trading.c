@@ -246,10 +246,13 @@ static lv3_error_t hyperliquid_place_limit_order(exchange_trader_t *trader,
     // Convert side to boolean (true = buy)
     bool is_buy = (strcmp(side, "Buy") == 0);
     
-    // Format price and size as strings with appropriate precision
+    // Format price and size as strings
     char price_str[32], size_str[32];
-    snprintf(price_str, sizeof(price_str), "%.8g", price);
-    snprintf(size_str, sizeof(size_str), "%.8g", quantity);
+    if (hl_format_wire_number(price, price_str, sizeof(price_str)) != 0 ||
+        hl_format_wire_number(quantity, size_str, sizeof(size_str)) != 0) {
+        LV3_LOG_ERROR("Price or size cannot be written exactly");
+        return LV3_ERROR_INVALID_PARAMS;
+    }
     
     // Create order structure
     hl_wire_order_t order = {
@@ -273,9 +276,7 @@ static lv3_error_t hyperliquid_place_limit_order(exchange_trader_t *trader,
     
     // Sign with EIP-712
     uint8_t signature[65];
-    const char *source = data->testnet ? "b" : "a";
-    if (eip712_sign_agent("Exchange", 1337, source, connection_id, 
-                          data->private_key, signature) != 0) {
+    if (hl_sign_l1_action(connection_id, data->testnet, data->private_key, signature) != 0) {
         LV3_LOG_ERROR("Failed to sign order");
         return LV3_ERROR_EXCHANGE;
     }
@@ -431,9 +432,7 @@ static lv3_error_t hyperliquid_cancel_order(exchange_trader_t *trader,
     
     // Sign with EIP-712
     uint8_t signature[65];
-    const char *source = data->testnet ? "b" : "a";
-    if (eip712_sign_agent("Exchange", 1337, source, connection_id,
-                          data->private_key, signature) != 0) {
+    if (hl_sign_l1_action(connection_id, data->testnet, data->private_key, signature) != 0) {
         LV3_LOG_ERROR("Failed to sign cancel");
         return LV3_ERROR_EXCHANGE;
     }
