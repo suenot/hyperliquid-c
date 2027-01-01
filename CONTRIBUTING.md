@@ -17,10 +17,10 @@ Thank you for helping. The library does not build yet, so almost any fix from th
 
 ## Check it
 
-Quick start: install the dependencies from the [README](README.md#set-up), then build and run the offline tests of hashing, signing and HTTP:
+Quick start: install the dependencies from the [README](README.md#set-up), then build and run the offline tests of hashing, signing, HTTP and the client:
 
 ```sh
-make -f Makefile.test test_minimal test_signing test_http
+make -f Makefile.test test_minimal test_signing test_http test_client
 ```
 
 Each must end with `All tests passed`. The other targets do not build yet.

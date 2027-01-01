@@ -89,10 +89,10 @@ hl_error_t hl_place_order(hl_client_t* client,
     result->order_id = NULL;
     
     // Extract client data using accessors
-    const char* wallet = hl_client_get_wallet_address_old(client);
-    const char* key = hl_client_get_private_key_old(client);
-    bool testnet = hl_client_is_testnet_old(client);
-    pthread_mutex_t* mutex = hl_client_get_mutex_old(client);
+    const char* wallet = hl_client_get_wallet_address(client);
+    const char* key = hl_client_get_private_key(client);
+    bool testnet = hl_client_is_testnet(client);
+    pthread_mutex_t* mutex = hl_client_get_mutex(client);
     
     if (!wallet || !key || !mutex) {
         snprintf(result->error, sizeof(result->error), "Invalid client state");
@@ -231,10 +231,10 @@ hl_error_t hl_cancel_order(hl_client_t* client,
     result->cancelled = false;
     
     // Extract client data using accessors
-    const char* wallet = hl_client_get_wallet_address_old(client);
-    const char* key = hl_client_get_private_key_old(client);
-    bool testnet = hl_client_is_testnet_old(client);
-    pthread_mutex_t* mutex = hl_client_get_mutex_old(client);
+    const char* wallet = hl_client_get_wallet_address(client);
+    const char* key = hl_client_get_private_key(client);
+    bool testnet = hl_client_is_testnet(client);
+    pthread_mutex_t* mutex = hl_client_get_mutex(client);
     
     if (!wallet || !key || !mutex) {
         snprintf(result->error, sizeof(result->error), "Invalid client state");

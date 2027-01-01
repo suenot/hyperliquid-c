@@ -30,7 +30,7 @@ hl_error_t hl_fetch_open_orders(hl_client_t* client,
 
     // Prepare request
     char request_body[1024];
-    const char* user_address = hl_client_get_wallet_address_old(client);
+    const char* user_address = hl_client_get_wallet_address(client);
 
     if (!user_address) {
         return HL_ERROR_AUTH;
@@ -119,7 +119,7 @@ hl_error_t hl_fetch_closed_orders(hl_client_t* client,
 
     // Prepare request - use historicalOrders endpoint
     char request_body[1024];
-    const char* user_address = hl_client_get_wallet_address_old(client);
+    const char* user_address = hl_client_get_wallet_address(client);
 
     if (!user_address) {
         return HL_ERROR_AUTH;
@@ -232,7 +232,7 @@ hl_error_t hl_fetch_canceled_orders(hl_client_t* client,
 
     // Prepare request - use historicalOrders endpoint
     char request_body[1024];
-    const char* user_address = hl_client_get_wallet_address_old(client);
+    const char* user_address = hl_client_get_wallet_address(client);
 
     if (!user_address) {
         return HL_ERROR_AUTH;
@@ -345,7 +345,7 @@ hl_error_t hl_fetch_canceled_and_closed_orders(hl_client_t* client,
 
     // Prepare request - use historicalOrders endpoint
     char request_body[1024];
-    const char* user_address = hl_client_get_wallet_address_old(client);
+    const char* user_address = hl_client_get_wallet_address(client);
 
     if (!user_address) {
         return HL_ERROR_AUTH;
@@ -518,7 +518,7 @@ hl_error_t hl_fetch_order(hl_client_t* client,
 
     // Prepare request
     char request_body[1024];
-    const char* user_address = hl_client_get_wallet_address_old(client);
+    const char* user_address = hl_client_get_wallet_address(client);
 
     if (!user_address) {
         return HL_ERROR_AUTH;

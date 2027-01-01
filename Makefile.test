@@ -40,6 +40,12 @@ test_http: build/obj/http/client.o
 	$(CC) $(CFLAGS) $(INCLUDES) tests/unit/test_http_client.c build/obj/http/client.o -o build/bin/test_http $(LDFLAGS) -lcurl -lssl -lcrypto -lpthread
 	@./build/bin/test_http
 
+.PHONY: test_client
+test_client: build/obj/client.o
+	@mkdir -p build/bin
+	$(CC) $(CFLAGS) $(INCLUDES) tests/unit/test_client_handle.c build/obj/client.o -o build/bin/test_client $(LDFLAGS) -lpthread
+	@./build/bin/test_client
+
 .PHONY: test_integration
 test_integration: $(FULL_OBJS)
 	@echo "Building integration test..."

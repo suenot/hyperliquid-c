@@ -21,8 +21,8 @@ hl_error_t hl_add_margin(hl_client_t* client,
 
     // Prepare request
     char request_body[2048];
-    const char* wallet_address = hl_client_get_wallet_address_old(client);
-    const char* private_key = hl_client_get_private_key_old(client);
+    const char* wallet_address = hl_client_get_wallet_address(client);
+    const char* private_key = hl_client_get_private_key(client);
 
     if (!wallet_address || !private_key) {
         return HL_ERROR_AUTH;

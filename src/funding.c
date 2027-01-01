@@ -372,7 +372,7 @@ hl_error_t hl_fetch_funding_history(hl_client_t* client,
 
     // Prepare request - use userFunding endpoint
     char request_body[1024];
-    const char* user_address = hl_client_get_wallet_address_old(client);
+    const char* user_address = hl_client_get_wallet_address(client);
 
     if (!user_address) {
         return HL_ERROR_AUTH;

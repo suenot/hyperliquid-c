@@ -15,7 +15,7 @@
  * @brief Fetch perpetual account balance
  */
 static hl_error_t fetch_perpetual_balance(hl_client_t* client, hl_balance_t* balance) {
-    const char* wallet = hl_client_get_wallet_address_old(client);
+    const char* wallet = hl_client_get_wallet_address(client);
     if (!wallet) {
         return HL_ERROR_INVALID_PARAMS;
     }
@@ -125,7 +125,7 @@ static hl_error_t fetch_perpetual_balance(hl_client_t* client, hl_balance_t* bal
  * @brief Fetch spot account balance
  */
 static hl_error_t fetch_spot_balance(hl_client_t* client, hl_balance_t* balance) {
-    const char* wallet = hl_client_get_wallet_address_old(client);
+    const char* wallet = hl_client_get_wallet_address(client);
     if (!wallet) {
         return HL_ERROR_INVALID_PARAMS;
     }
@@ -421,7 +421,7 @@ hl_error_t hl_fetch_positions(hl_client_t* client, hl_position_t** positions, si
         return HL_ERROR_INVALID_PARAMS;
     }
 
-    const char* wallet = hl_client_get_wallet_address_old(client);
+    const char* wallet = hl_client_get_wallet_address(client);
     if (!wallet) {
         return HL_ERROR_INVALID_PARAMS;
     }
@@ -610,7 +610,7 @@ hl_error_t hl_fetch_ledger(hl_client_t* client,
 
     // Prepare request - use userNonFundingLedgerUpdates endpoint
     char request_body[1024];
-    const char* user_address = hl_client_get_wallet_address_old(client);
+    const char* user_address = hl_client_get_wallet_address(client);
 
     if (!user_address) {
         return HL_ERROR_AUTH;

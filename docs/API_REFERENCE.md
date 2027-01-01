@@ -28,32 +28,25 @@ typedef enum {
 } hl_error_t;
 ```
 
-### Client Options
-```c
-typedef struct hl_options {
-    bool testnet;                      // Use testnet (default: true)
-    int timeout;                       // Request timeout in ms (default: 10000)
-    int rate_limit;                    // Rate limit between requests in ms (default: 50)
-} hl_options_t;
-```
-
 ## Client Management
 
 ### hl_client_create
 ```c
-hl_client_t* hl_client_create(const hl_options_t* options);
+hl_client_t* hl_client_create(const char* wallet_address, const char* private_key, bool testnet);
 ```
 Creates a new Hyperliquid client instance.
 
 **Parameters:**
-- `options`: Client configuration options (NULL for defaults)
+- `wallet_address`: `0x` and 40 hex characters
+- `private_key`: 64 hex characters, `0x` in front is allowed
+- `testnet`: true for testnet, false for mainnet
 
 **Returns:** Client instance or NULL on error
 
 **Example:**
 ```c
-hl_options_t options = {.testnet = true, .timeout = 5000};
-hl_client_t* client = hl_client_create(&options);
+hl_client_t* client = hl_client_create(wallet_address, private_key, true);
+hl_set_timeout(client, 5000); // ms, 30000 by default
 ```
 
 ### hl_client_destroy
@@ -67,14 +60,14 @@ Destroys a client instance and frees all associated resources.
 
 ### hl_test_connection
 ```c
-hl_error_t hl_test_connection(hl_client_t* client);
+bool hl_test_connection(hl_client_t* client);
 ```
 Tests connectivity to Hyperliquid API.
 
 **Parameters:**
 - `client`: Client instance
 
-**Returns:** HL_SUCCESS if connection successful
+**Returns:** true if the API answered a public request with status 200
 
 ## Trading API
 
@@ -527,10 +520,10 @@ Convert error code to human-readable string.
 
 int main() {
     // Create client
-    hl_client_t* client = hl_client_create(NULL);
+    hl_client_t* client = hl_client_create(wallet_address, private_key, true);
 
     // Test connection
-    if (hl_test_connection(client) != HL_SUCCESS) {
+    if (!hl_test_connection(client)) {
         fprintf(stderr, "Connection failed\n");
         return 1;
     }
@@ -583,7 +576,7 @@ void on_ticker(void* data, void* user_data) {
 }
 
 int main() {
-    hl_client_t* client = hl_client_create(NULL);
+    hl_client_t* client = hl_client_create(wallet_address, private_key, true);
 
     // Initialize WebSocket
     hl_ws_init_client(client, true);
