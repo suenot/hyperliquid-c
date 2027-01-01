@@ -117,7 +117,7 @@ hl_error_t hl_place_order(hl_client_t* client,
     snprintf(size_str, sizeof(size_str), "%g", request->quantity);
     
     // Build order structure
-    hl_order_t order = {
+    hl_wire_order_t order = {
         .a = asset_id,
         .b = (request->side == HL_SIDE_BUY),
         .p = price_str,
@@ -262,7 +262,7 @@ hl_error_t hl_cancel_order(hl_client_t* client,
     uint64_t oid = strtoull(order_id, NULL, 10);
     
     // Build cancel structure
-    hl_cancel_t cancel = {
+    hl_wire_cancel_t cancel = {
         .a = asset_id,
         .o = oid
     };

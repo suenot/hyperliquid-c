@@ -6,7 +6,7 @@
 #include <stdlib.h>
 
 // Pack order limit type
-static void pack_limit(msgpack_packer *pk, const hl_limit_t *limit) {
+static void pack_limit(msgpack_packer *pk, const hl_wire_limit_t *limit) {
     // {"limit": {"tif": "Gtc"}}
     msgpack_pack_map(pk, 1);
     msgpack_pack_str(pk, 5);
@@ -22,8 +22,8 @@ static void pack_limit(msgpack_packer *pk, const hl_limit_t *limit) {
 }
 
 // Pack single order
-// Keys must be in alphabetical order: a, b, p, r, s, t
-static void pack_order(msgpack_packer *pk, const hl_order_t *order) {
+// The hash depends on the key order: a, b, p, s, r, t (not alphabetical)
+static void pack_order(msgpack_packer *pk, const hl_wire_order_t *order) {
     msgpack_pack_map(pk, 6);
     
     // "a": asset_id
@@ -71,7 +71,7 @@ static void pack_order(msgpack_packer *pk, const hl_order_t *order) {
 
 // Pack order action  
 // CCXT format: flat map {type, orders, grouping} (in dict insertion order)
-static int pack_order_action(msgpack_packer *pk, const hl_order_action_t *action) {
+static int pack_order_action(msgpack_packer *pk, const hl_wire_order_action_t *action) {
     msgpack_pack_map(pk, 3);
     
     // "type": "order" (first!)
@@ -100,7 +100,7 @@ static int pack_order_action(msgpack_packer *pk, const hl_order_action_t *action
 
 // Pack cancel action
 // CCXT format: flat map {type, cancels} (in dict insertion order)
-static int pack_cancel_action(msgpack_packer *pk, const hl_cancel_action_t *action) {
+static int pack_cancel_action(msgpack_packer *pk, const hl_wire_cancel_action_t *action) {
     msgpack_pack_map(pk, 2);
     
     // "type": "cancel" (first!)
@@ -146,11 +146,11 @@ int hl_build_action_hash(const char *action_type,
     
     // Pack action based on type
     if (strcmp(action_type, "order") == 0) {
-        if (pack_order_action(&pk, (const hl_order_action_t *)action_data) != 0) {
+        if (pack_order_action(&pk, (const hl_wire_order_action_t *)action_data) != 0) {
             goto cleanup;
         }
     } else if (strcmp(action_type, "cancel") == 0) {
-        if (pack_cancel_action(&pk, (const hl_cancel_action_t *)action_data) != 0) {
+        if (pack_cancel_action(&pk, (const hl_wire_cancel_action_t *)action_data) != 0) {
             goto cleanup;
         }
     } else {
@@ -204,14 +204,14 @@ cleanup:
     return result;
 }
 
-int hl_build_order_hash(const hl_order_t *orders,
+int hl_build_order_hash(const hl_wire_order_t *orders,
                         size_t orders_count,
                         const char *grouping,
                         uint64_t nonce,
                         const char *vault_address,
                         uint8_t connection_id_out[32]) {
-    hl_order_action_t action = {
-        .orders = (hl_order_t *)orders,
+    hl_wire_order_action_t action = {
+        .orders = orders,
         .orders_count = orders_count,
         .grouping = grouping
     };
@@ -219,16 +219,15 @@ int hl_build_order_hash(const hl_order_t *orders,
     return hl_build_action_hash("order", &action, nonce, vault_address, connection_id_out);
 }
 
-int hl_build_cancel_hash(const hl_cancel_t *cancels,
+int hl_build_cancel_hash(const hl_wire_cancel_t *cancels,
                          size_t cancels_count,
                          uint64_t nonce,
                          const char *vault_address,
                          uint8_t connection_id_out[32]) {
-    hl_cancel_action_t action = {
-        .cancels = (hl_cancel_t *)cancels,
+    hl_wire_cancel_action_t action = {
+        .cancels = cancels,
         .cancels_count = cancels_count
     };
     
     return hl_build_action_hash("cancel", &action, nonce, vault_address, connection_id_out);
 }
-

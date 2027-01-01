@@ -252,7 +252,7 @@ static lv3_error_t hyperliquid_place_limit_order(exchange_trader_t *trader,
     snprintf(size_str, sizeof(size_str), "%.8g", quantity);
     
     // Create order structure
-    hl_order_t order = {
+    hl_wire_order_t order = {
         .a = asset_id,
         .b = is_buy,
         .p = price_str,
@@ -414,7 +414,7 @@ static lv3_error_t hyperliquid_cancel_order(exchange_trader_t *trader,
     uint64_t oid = strtoull(order_id, NULL, 10);
     
     // Create cancel structure
-    hl_cancel_t cancel = {
+    hl_wire_cancel_t cancel = {
         .a = asset_id,
         .o = oid
     };

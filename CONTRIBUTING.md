@@ -17,6 +17,14 @@ Thank you for helping. The library does not build yet, so almost any fix from th
 
 ## Check it
 
+Quick start: install the dependencies from the [README](README.md#set-up), then build and run the offline smoke test of the hashing core:
+
+```sh
+make -f Makefile.test test_minimal
+```
+
+It must end with `All tests passed`. The other targets do not build yet.
+
 Every file you touch must compile:
 
 ```sh
