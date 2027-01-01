@@ -22,6 +22,7 @@ extern "C" {
 #endif
 
 // Forward declarations for internal structures
+struct cJSON;
 typedef struct exchange_trader exchange_trader_t;
 
 // Exchange trader structure (for bridging old code)
@@ -72,6 +73,45 @@ void hl_client_set_ws_extension(hl_client_t *client, void *extension);
  */
 lv3_error_t hl_client_post(hl_client_t *client, const char *path, const char *body,
                            http_response_t *response);
+
+/**
+ * @brief Asset id of a perpetual market, for actions sent to /exchange
+ *
+ * The id is the position of the coin in the `meta` response of the client's
+ * network. Mainnet and testnet have different ids. The response is requested
+ * once and kept for the life of the client, so a coin listed later needs a new
+ * client. There is no default id: on an error do not send the action.
+ *
+ * @param client Client handle
+ * @param symbol "BTC" or "BTC/USDC:USDC"
+ * @param asset_id Result, unchanged on error. 0 is a valid id.
+ * @return HL_SUCCESS, HL_ERROR_INVALID_SYMBOL for an unknown symbol, or the
+ *         error of the request
+ */
+hl_error_t hl_client_get_asset_id(hl_client_t *client, const char *symbol, uint32_t *asset_id);
+
+/** The same lookup in a parsed `meta` response */
+hl_error_t hl_asset_id_from_meta(const struct cJSON *meta, const char *symbol, uint32_t *asset_id);
+
+/** Error of the public API for an error of the HTTP client */
+static inline hl_error_t lv3_to_hl_error(lv3_error_t err) {
+    switch (err) {
+        case LV3_SUCCESS:
+            return HL_SUCCESS;
+        case LV3_ERROR_INVALID_PARAMS:
+            return HL_ERROR_INVALID_PARAMS;
+        case LV3_ERROR_NETWORK:
+            return HL_ERROR_NETWORK;
+        case LV3_ERROR_JSON:
+            return HL_ERROR_JSON;
+        case LV3_ERROR_MEMORY:
+            return HL_ERROR_MEMORY;
+        case LV3_ERROR_TIMEOUT:
+            return HL_ERROR_TIMEOUT;
+        default:
+            return HL_ERROR_API;
+    }
+}
 
 // Utility functions
 static inline void lv3_string_copy(char *dest, const char *src, size_t dest_size) {

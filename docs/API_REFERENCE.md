@@ -71,58 +71,44 @@ Tests connectivity to Hyperliquid API.
 
 ## Trading API
 
-### hl_create_order
+### hl_place_order
 ```c
-hl_error_t hl_create_order(hl_client_t* client,
+hl_error_t hl_place_order(hl_client_t* client,
                           const hl_order_request_t* request,
                           hl_order_result_t* result);
 ```
-Creates a new trading order.
+Places a limit order on a perpetual market.
 
 **Parameters:**
 - `client`: Client instance
-- `request`: Order request details
-- `result`: Order result (output)
+- `request`: Order request
+- `result`: Order result (output); `result->error` has the text of an error
 
-**Returns:** HL_SUCCESS on success
+**Returns:** `HL_SUCCESS`, or an error. In these cases nothing is sent to the exchange:
+- `HL_ERROR_INVALID_SYMBOL`: the coin is not in the `meta` list of the client's network
+- the error of the `meta` request, for example `HL_ERROR_NETWORK` or `HL_ERROR_TIMEOUT`, when the list cannot be read
 
-**Order Request Structure:**
-```c
-typedef struct {
-    const char* symbol;      // Trading pair (e.g., "BTC/USDC:USDC")
-    const char* type;        // "market" or "limit"
-    const char* side;        // "buy" or "sell"
-    const char* amount;      // Order amount as string
-    const char* price;       // Limit price as string (NULL for market orders)
-} hl_order_request_t;
-```
-
-**Order Result Structure:**
-```c
-typedef struct {
-    char* order_id;          // Order ID (allocated, caller must free)
-    char timestamp[32];      // Order timestamp
-    char status[16];         // Order status
-} hl_order_result_t;
-```
+**Symbol:** `BTC` or `BTC/USDC:USDC`, spelled as on the exchange (`kPEPE`, not `KPEPE`). The asset id is looked up in the `meta` response of the client's network. The list is read once per client: for a coin that was listed later, create a new client.
 
 **Example:**
 ```c
 hl_order_request_t request = {
-    .symbol = "BTC/USDC:USDC",
-    .type = "limit",
-    .side = "buy",
-    .amount = "0.001",
-    .price = "50000.0"
+    .symbol = "BTC",
+    .side = HL_SIDE_BUY,
+    .price = 50000.0,
+    .quantity = 0.001
 };
 
-hl_order_result_t result = {0};
-hl_error_t err = hl_create_order(client, &request, &result);
-if (err == HL_SUCCESS) {
-    printf("Order created: %s\n", result.order_id);
+hl_order_result_t result;
+if (hl_place_order(client, &request, &result) == HL_SUCCESS) {
+    printf("Order placed: %s\n", result.order_id);
     free(result.order_id);
+} else {
+    printf("Not placed: %s\n", result.error);
 }
 ```
+
+`order_type`, `time_in_force` and `slippage_bps` are not used yet: every order is a GTC limit order ([#36](https://github.com/suenot/hyperliquid-c/issues/36)).
 
 ### hl_cancel_order
 ```c
@@ -135,11 +121,11 @@ Cancels an existing order.
 
 **Parameters:**
 - `client`: Client instance
-- `symbol`: Trading pair symbol
+- `symbol`: As in `hl_place_order`
 - `order_id`: Order ID to cancel
 - `result`: Cancellation result (output)
 
-**Returns:** HL_SUCCESS on success
+**Returns:** as `hl_place_order`
 
 ## Market Data API
 
@@ -540,16 +526,14 @@ int main() {
 
     // Place a limit order
     hl_order_request_t order = {
-        .symbol = "BTC/USDC:USDC",
-        .type = "limit",
-        .side = "buy",
-        .amount = "0.001",
-        .price = "45000.0"
+        .symbol = "BTC",
+        .side = HL_SIDE_BUY,
+        .price = 45000.0,
+        .quantity = 0.001
     };
 
-    hl_order_result_t result = {0};
-    hl_error_t err = hl_create_order(client, &order, &result);
-    if (err == HL_SUCCESS) {
+    hl_order_result_t result;
+    if (hl_place_order(client, &order, &result) == HL_SUCCESS) {
         printf("Order placed: %s\n", result.order_id);
         free(result.order_id);
     }

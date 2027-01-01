@@ -37,22 +37,6 @@ static uint64_t get_timestamp_ms(void) {
 }
 
 /**
- * @brief Get asset ID for a symbol (hardcoded for now - should use meta endpoint in production)
- */
-static uint32_t get_asset_id(const char *symbol) {
-    // Hardcoded asset IDs for testnet (from /info meta endpoint)
-    // TODO: Cache and fetch dynamically from API
-    if (strcmp(symbol, "BTC") == 0) return 3;
-    if (strcmp(symbol, "ETH") == 0) return 2;
-    if (strcmp(symbol, "SOL") == 0) return 0;
-    if (strcmp(symbol, "APT") == 0) return 1;
-    if (strcmp(symbol, "ATOM") == 0) return 2;
-    
-    // Default to BTC if unknown
-    return 3;
-}
-
-/**
  * @brief Make request to Hyperliquid API
  */
 static lv3_error_t hyperliquid_make_request(hyperliquid_data_t *data, 
@@ -69,6 +53,28 @@ static lv3_error_t hyperliquid_make_request(hyperliquid_data_t *data,
     // Make POST request
     return http_client_post(data->http_client, url, json_body,
                             "Content-Type: application/json", response);
+}
+
+/**
+ * @brief Get asset ID for a symbol from the meta response of the network in use
+ */
+static lv3_error_t hyperliquid_get_asset_id(hyperliquid_data_t *data,
+                                             const char *symbol,
+                                             uint32_t *asset_id) {
+    http_response_t response = {0};
+    lv3_error_t result = hyperliquid_make_request(data, "/info", "{\"type\":\"meta\"}", &response);
+    
+    if (result == LV3_SUCCESS) {
+        cJSON *meta = response.status_code == 200 ? cJSON_Parse(response.body) : NULL;
+        if (hl_asset_id_from_meta(meta, symbol, asset_id) != HL_SUCCESS) {
+            LV3_LOG_ERROR("No asset ID for %s", symbol);
+            result = LV3_ERROR_EXCHANGE;
+        }
+        cJSON_Delete(meta);
+    }
+    
+    http_response_free(&response);
+    return result;
 }
 
 /**
@@ -229,8 +235,12 @@ static lv3_error_t hyperliquid_place_limit_order(exchange_trader_t *trader,
         *usdt_pos = '\0';
     }
     
-    // Get asset ID (simplified - should query from API)
-    uint32_t asset_id = get_asset_id(trading_symbol);
+    // Get asset ID
+    uint32_t asset_id = 0;
+    lv3_error_t asset_err = hyperliquid_get_asset_id(data, trading_symbol, &asset_id);
+    if (asset_err != LV3_SUCCESS) {
+        return asset_err;
+    }
     
     // Convert side to boolean (true = buy)
     bool is_buy = (strcmp(side, "Buy") == 0);
@@ -398,7 +408,11 @@ static lv3_error_t hyperliquid_cancel_order(exchange_trader_t *trader,
     }
     
     // Get asset ID
-    uint32_t asset_id = get_asset_id(trading_symbol);
+    uint32_t asset_id = 0;
+    lv3_error_t asset_err = hyperliquid_get_asset_id(data, trading_symbol, &asset_id);
+    if (asset_err != LV3_SUCCESS) {
+        return asset_err;
+    }
     
     // Parse order ID to uint64
     uint64_t oid = strtoull(order_id, NULL, 10);

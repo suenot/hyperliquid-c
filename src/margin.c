@@ -30,37 +30,9 @@ hl_error_t hl_add_margin(hl_client_t* client,
 
     // Get asset ID from symbol
     uint32_t asset_id = 0;
-    char coin[32] = {0};
-    const char* separator = strchr(symbol, '/');
-    if (separator) {
-        size_t coin_len = separator - symbol;
-        if (coin_len < sizeof(coin)) {
-            memcpy(coin, symbol, coin_len);
-        }
-    } else {
-        strncpy(coin, symbol, sizeof(coin) - 1);
-    }
-
-    // Basic asset mapping
-    if (strcmp(coin, "BTC") == 0) asset_id = 1;
-    else if (strcmp(coin, "ETH") == 0) asset_id = 2;
-    else if (strcmp(coin, "SOL") == 0) asset_id = 3;
-    else {
-        // Try to get from markets
-        hl_markets_t markets = {0};
-        if (hl_fetch_markets(client, &markets) == HL_SUCCESS) {
-            for (size_t i = 0; i < markets.count; i++) {
-                if (strcmp(markets.markets[i].base, coin) == 0) {
-                    asset_id = markets.markets[i].asset_id;
-                    break;
-                }
-            }
-            hl_markets_free(&markets);
-        }
-    }
-
-    if (asset_id == 0) {
-        return HL_ERROR_INVALID_PARAMS; // Asset not found
+    hl_error_t asset_err = hl_client_get_asset_id(client, symbol, &asset_id);
+    if (asset_err != HL_SUCCESS) {
+        return asset_err;
     }
 
     // Create margin action

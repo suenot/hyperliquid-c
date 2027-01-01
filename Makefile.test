@@ -43,8 +43,14 @@ test_http: build/obj/http/client.o
 .PHONY: test_client
 test_client: build/obj/client.o
 	@mkdir -p build/bin
-	$(CC) $(CFLAGS) $(INCLUDES) tests/unit/test_client_handle.c build/obj/client.o -o build/bin/test_client $(LDFLAGS) -lpthread
+	$(CC) $(CFLAGS) $(INCLUDES) tests/unit/test_client_handle.c build/obj/client.o -o build/bin/test_client $(LDFLAGS) -lcjson -lpthread
 	@./build/bin/test_client
+
+.PHONY: test_asset_id
+test_asset_id: $(CORE_OBJS) build/obj/client.o build/obj/trading_api.o
+	@mkdir -p build/bin
+	$(CC) $(CFLAGS) $(INCLUDES) tests/unit/test_asset_id.c $(CORE_OBJS) build/obj/client.o build/obj/trading_api.o -o build/bin/test_asset_id $(LDFLAGS) $(LIBS)
+	@./build/bin/test_asset_id
 
 .PHONY: test_integration
 test_integration: $(FULL_OBJS)

@@ -107,7 +107,7 @@ typedef struct hl_client hl_client_t;
 
 /** Order request (public API) */
 typedef struct {
-    const char *symbol;          /**< Trading symbol (e.g., "BTC", "ETH") */
+    const char *symbol;          /**< Perpetual market, "BTC" or "BTC/USDC:USDC" */
     hl_side_t side;              /**< Buy or sell */
     double price;                /**< Limit price (0 for market orders) */
     double quantity;             /**< Order quantity */
@@ -186,10 +186,13 @@ void hl_set_timeout(hl_client_t *client, uint32_t timeout_ms);
 /**
  * @brief Place order
  * 
+ * The asset id comes from the `meta` response of the client's network. When the
+ * symbol is unknown or the lookup fails, nothing is sent.
+ * 
  * @param client Client handle
  * @param request Order request
  * @param result Order result (output)
- * @return HL_SUCCESS on success, error code otherwise
+ * @return HL_SUCCESS, HL_ERROR_INVALID_SYMBOL for an unknown symbol, or another error
  * 
  * Example:
  * ```c
@@ -216,10 +219,10 @@ hl_error_t hl_place_order(hl_client_t *client,
  * @brief Cancel order
  * 
  * @param client Client handle
- * @param symbol Trading symbol
+ * @param symbol Perpetual market, "BTC" or "BTC/USDC:USDC"
  * @param order_id Order ID to cancel (string)
  * @param result Cancel result (output)
- * @return HL_SUCCESS on success, error code otherwise
+ * @return HL_SUCCESS, HL_ERROR_INVALID_SYMBOL for an unknown symbol, or another error
  */
 hl_error_t hl_cancel_order(hl_client_t *client,
                            const char *symbol,
