@@ -1,189 +1,87 @@
 /**
  * @file hl_client.h
- * @brief CCXT-compatible client interface
+ * @brief Access to the state of a client
+ *
+ * hl_client_create() and hl_client_destroy() are in hyperliquid.h. The client
+ * is opaque: its only definition is in src/client.c.
  */
 
 #ifndef HL_CLIENT_H
 #define HL_CLIENT_H
 
-#include "hl_exchange.h"
 #include "hl_types.h"
 #include "hl_error.h"
 #include <stdbool.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // Forward declarations
 typedef struct hl_client hl_client_t;
-typedef struct hl_options hl_options_t;
-typedef struct hl_http_client hl_http_client_t;
-typedef struct hl_ws_client hl_ws_client_t;
-
-// Callback types
-typedef void (*hl_callback_t)(void* data, size_t size);
-typedef void (*hl_error_callback_t)(int error, const char* message);
-
-/**
- * @brief Client options
- */
-struct hl_options {
-    bool testnet;                   /**< use testnet */
-    int timeout;                    /**< request timeout in ms */
-    int rate_limit;                 /**< rate limit between requests */
-    bool enable_cache;              /**< enable market data caching */
-    char user_agent[256];           /**< user agent string */
-};
-
-/**
- * @brief Main Hyperliquid client (CCXT compatible)
- */
-struct hl_client {
-    // Exchange configuration
-    const hl_exchange_config_t* config;
-
-    // Authentication
-    char api_key[128];
-    char secret[128];
-    char wallet_address[64];
-
-    // HTTP/WebSocket clients
-    hl_http_client_t* http_client;
-    hl_ws_client_t* ws_client;
-
-    // WebSocket extensions
-    void* ws_extension;             /**< WebSocket subscription management */
-
-    // State
-    hl_markets_t* markets;          /**< cached markets */
-    hl_balances_t* balances;        /**< cached balances */
-
-    // Options
-    hl_options_t options;
-
-    // Callbacks
-    hl_error_callback_t on_error;
-    hl_callback_t on_message;
-
-    // Internal state
-    void* internal;                 /**< internal client data */
-};
-
-/**
- * @brief Create new Hyperliquid client
- * @param wallet_address Wallet address (required for trading)
- * @param private_key Private key (required for trading)
- * @param testnet Use testnet
- * @return Pointer to client or NULL on error
- */
-hl_client_t* hl_client_new(const char* wallet_address, const char* private_key, bool testnet);
-
-/**
- * @brief Free client resources
- * @param client Client to free
- */
-void hl_client_free(hl_client_t* client);
+typedef struct http_client hl_http_client_t; // same type as http_client_t of hl_http.h
 
 /**
  * @brief Get client testnet status
  * @param client Client instance
- * @return true if testnet
+ * @return true if testnet, false for mainnet or a NULL client
  */
 bool hl_client_is_testnet(const hl_client_t* client);
 
 /**
  * @brief Get wallet address
  * @param client Client instance
- * @return Wallet address
+ * @return Wallet address with the 0x prefix, or NULL for a NULL client
  */
 const char* hl_client_get_wallet_address(const hl_client_t* client);
 
 /**
  * @brief Get private key
  * @param client Client instance
- * @return Private key
+ * @return Private key (64 hex characters, no 0x prefix), or NULL for a NULL client
  */
 const char* hl_client_get_private_key(const hl_client_t* client);
 
 /**
- * @brief Get HTTP client
+ * @brief Get the HTTP connection of the client, for example to set a proxy
+ *
+ * The connection has no lock of its own: do not use it while another thread
+ * uses the client. It lives as long as the client.
+ *
  * @param client Client instance
- * @return HTTP client
+ * @return HTTP client, or NULL for a NULL client
  */
 hl_http_client_t* hl_client_get_http_client(hl_client_t* client);
 
 /**
- * @brief Get WebSocket client
+ * @brief Fetch the markets and keep them in the client
+ *
+ * A second call replaces the markets and makes the pointers returned by
+ * hl_client_get_markets() and hl_client_get_market() invalid. After an error
+ * the client keeps the markets it had.
+ *
  * @param client Client instance
- * @return WebSocket client
- */
-hl_ws_client_t* hl_client_get_ws_client(hl_client_t* client);
-
-/**
- * @brief Set error callback
- * @param client Client instance
- * @param callback Error callback function
- */
-void hl_client_set_error_callback(hl_client_t* client, hl_error_callback_t callback);
-
-/**
- * @brief Set message callback
- * @param client Client instance
- * @param callback Message callback function
- */
-void hl_client_set_message_callback(hl_client_t* client, hl_callback_t callback);
-
-/**
- * @brief Test connection to exchange
- * @param client Client instance
- * @return true if connection successful
- */
-bool hl_client_test_connection(hl_client_t* client);
-
-/**
- * @brief Load markets from exchange
- * @param client Client instance
- * @return error code
+ * @return HL_SUCCESS, or the error of hl_fetch_markets()
  */
 hl_error_t hl_client_load_markets(hl_client_t* client);
 
 /**
- * @brief Get cached markets
+ * @brief Get the markets kept by hl_client_load_markets()
  * @param client Client instance
  * @return Markets or NULL if not loaded
  */
 const hl_markets_t* hl_client_get_markets(const hl_client_t* client);
 
 /**
- * @brief Get market by symbol
+ * @brief Find a loaded market by its unified symbol
  * @param client Client instance
- * @param symbol Trading symbol
- * @return Market or NULL if not found
+ * @param symbol Unified symbol (e.g., "BTC/USDC:USDC")
+ * @return Market or NULL if not found or not loaded
  */
 const hl_market_t* hl_client_get_market(const hl_client_t* client, const char* symbol);
 
-/**
- * @brief Check if exchange has specific capability
- * @param client Client instance
- * @param capability Capability name
- * @return true if supported
- */
-bool hl_client_has_capability(const hl_client_t* client, const char* capability);
-
-// Legacy compatibility functions
-/**
- * @brief Legacy: Get wallet address accessor
- * @param client Client instance
- * @return Wallet address
- */
-static inline const char* hl_client_get_wallet(const hl_client_t* client) {
-    return hl_client_get_wallet_address(client);
+#ifdef __cplusplus
 }
-
-/**
- * @brief Legacy: Get private key accessor
- * @param client Client instance
- * @return Private key
- */
-static inline const char* hl_client_get_key(const hl_client_t* client) {
-    return hl_client_get_private_key(client);
-}
+#endif
 
 #endif // HL_CLIENT_H

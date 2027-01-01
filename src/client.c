@@ -1,37 +1,55 @@
 /**
  * @file client.c
- * @brief Hyperliquid client implementation
+ * @brief Client handle: credentials, HTTP connection, lock and market cache
  */
+
+// pthread_mutexattr_settype() is hidden by glibc with -std=c11
+#define _POSIX_C_SOURCE 200809L
 
 #include "hyperliquid.h"
 #include "hl_internal.h"
 #include "hl_http.h"
-#include "hl_crypto_internal.h"
-#include "hl_msgpack.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <stdatomic.h>
 #include <pthread.h>
 
+#define MAINNET_URL "https://api.hyperliquid.xyz"
+#define TESTNET_URL "https://api.hyperliquid-testnet.xyz"
+
+#define WALLET_HEX_LEN 40
+#define KEY_HEX_LEN 64
+
 /**
- * @brief Opaque client structure
+ * @brief The only definition of the client; other files use the accessors
  */
 struct hl_client {
-    char wallet_address[43];      // 0x + 40 hex + null
-    char private_key[65];          // 64 hex + null
+    char wallet_address[2 + WALLET_HEX_LEN + 1]; // with 0x, as the API expects it
+    char private_key[KEY_HEX_LEN + 1];           // without 0x
     bool testnet;
-    http_client_t *http;           // HTTP client handle
-    pthread_mutex_t mutex;         // Thread safety
-    bool debug;
+    http_client_t *http;
+    pthread_mutex_t mutex;
+    hl_markets_t markets;                        // filled by hl_client_load_markets()
+    bool markets_loaded;
+    void *ws_extension;                          // owned by websocket.c
 };
 
-// Forward declarations
-extern lv3_error_t hyperliquid_trader_create(const char *wallet_address, 
-                                              const char *private_key,
-                                              bool testnet, 
-                                              void **trader_out);
-extern void hyperliquid_trader_destroy(void *trader);
+static atomic_bool debug_enabled;
+
+static bool is_hex(const char *text, size_t length) {
+    return strlen(text) == length &&
+           strspn(text, "0123456789abcdefABCDEF") == length;
+}
+
+// A plain memset() before free() may be removed by the compiler
+static void wipe(char *data, size_t size) {
+    volatile char *bytes = data;
+    while (size--) {
+        *bytes++ = 0;
+    }
+}
 
 hl_client_t* hl_client_create(const char *wallet_address,
                                const char *private_key,
@@ -39,54 +57,44 @@ hl_client_t* hl_client_create(const char *wallet_address,
     if (!wallet_address || !private_key) {
         return NULL;
     }
-
-    // Validate wallet address format
-    if (strlen(wallet_address) < 42 ||
-        wallet_address[0] != '0' ||
-        wallet_address[1] != 'x') {
+    
+    if (strncmp(wallet_address, "0x", 2) != 0 ||
+        !is_hex(wallet_address + 2, WALLET_HEX_LEN)) {
         return NULL;
     }
-
-    // Validate private key length (allow both 64 and 66 chars for 0x prefix)
-    size_t key_len = strlen(private_key);
-    if (key_len != 64 && key_len != 66) {
+    
+    const char *key = strncmp(private_key, "0x", 2) == 0 ? private_key + 2 : private_key;
+    if (!is_hex(key, KEY_HEX_LEN)) {
         return NULL;
     }
-
-    // Allocate client
-    hl_client_t *client = (hl_client_t*)calloc(1, sizeof(hl_client_t));
+    
+    hl_client_t *client = calloc(1, sizeof(*client));
     if (!client) {
         return NULL;
     }
-
-    // Copy credentials (strip 0x prefix if present)
-    const char* wallet_copy = (strlen(wallet_address) >= 2 && wallet_address[0] == '0' && wallet_address[1] == 'x')
-                            ? wallet_address + 2 : wallet_address;
-    const char* key_copy = (strlen(private_key) >= 2 && private_key[0] == '0' && private_key[1] == 'x')
-                         ? private_key + 2 : private_key;
-
-    strncpy(client->wallet_address, wallet_copy, sizeof(client->wallet_address) - 1);
-    strncpy(client->private_key, key_copy, sizeof(client->private_key) - 1);
-    client->testnet = testnet;
-    client->debug = false;
     
-    // Initialize mutex. It is recursive because order functions hold it while
-    // they call hl_client_post(), which takes it too.
+    memcpy(client->wallet_address, wallet_address, sizeof(client->wallet_address));
+    memcpy(client->private_key, key, sizeof(client->private_key));
+    client->testnet = testnet;
+    
+    // Recursive, because order functions hold the lock while they call
+    // hl_client_post(), which takes it too
     pthread_mutexattr_t attr;
-    pthread_mutexattr_init(&attr);
-    pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
-    int mutex_err = pthread_mutex_init(&client->mutex, &attr);
-    pthread_mutexattr_destroy(&attr);
+    int mutex_err = pthread_mutexattr_init(&attr);
+    if (mutex_err == 0) {
+        pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
+        mutex_err = pthread_mutex_init(&client->mutex, &attr);
+        pthread_mutexattr_destroy(&attr);
+    }
     if (mutex_err != 0) {
+        wipe(client->private_key, sizeof(client->private_key));
         free(client);
         return NULL;
     }
     
-    // Create HTTP client
     client->http = http_client_create();
     if (!client->http) {
-        pthread_mutex_destroy(&client->mutex);
-        free(client);
+        hl_client_destroy(client);
         return NULL;
     }
     
@@ -98,35 +106,22 @@ void hl_client_destroy(hl_client_t *client) {
         return;
     }
     
-    // Destroy HTTP client
-    if (client->http) {
-        http_client_destroy(client->http);
+    http_client_destroy(client->http);
+    if (client->markets_loaded) {
+        hl_markets_free(&client->markets);
     }
-    
-    // Zero out private key before freeing
-    memset(client->private_key, 0, sizeof(client->private_key));
-    
-    // Destroy mutex
+    wipe(client->private_key, sizeof(client->private_key));
     pthread_mutex_destroy(&client->mutex);
-    
-    // Free client
     free(client);
 }
 
 bool hl_test_connection(hl_client_t *client) {
-    if (!client) {
-        return false;
-    }
-    
-    // POST request to /info with minimal body
     http_response_t response = {0};
-    lv3_error_t result = hl_client_post(client, "/info", "{\"type\":\"meta\"}", &response);
-    
-    bool success = (result == LV3_SUCCESS && response.status_code == 200);
+    lv3_error_t err = hl_client_post(client, "/info", "{\"type\":\"meta\"}", &response);
+    bool connected = (err == LV3_SUCCESS && response.status_code == 200);
     
     http_response_free(&response);
-    
-    return success;
+    return connected;
 }
 
 lv3_error_t hl_client_post(hl_client_t *client, const char *path, const char *body,
@@ -135,17 +130,19 @@ lv3_error_t hl_client_post(hl_client_t *client, const char *path, const char *bo
         return LV3_ERROR_INVALID_PARAMS;
     }
     
-    const char *base_url = client->testnet ? 
-        "https://api.hyperliquid-testnet.xyz" :
-        "https://api.hyperliquid.xyz";
-    
     char url[256];
-    snprintf(url, sizeof(url), "%s%s", base_url, path);
+    snprintf(url, sizeof(url), "%s%s", client->testnet ? TESTNET_URL : MAINNET_URL, path);
     
     pthread_mutex_lock(&client->mutex);
     lv3_error_t err = http_client_post(client->http, url, body,
                                        "Content-Type: application/json", response);
     pthread_mutex_unlock(&client->mutex);
+    
+    if (atomic_load(&debug_enabled)) {
+        // The body is left out: on /exchange it holds a signature
+        fprintf(stderr, "[DEBUG] POST %s: error %d, status %ld\n", url, (int)err,
+                err == LV3_SUCCESS ? (long)response->status_code : 0L);
+    }
     
     return err;
 }
@@ -161,8 +158,76 @@ void hl_set_timeout(hl_client_t *client, uint32_t timeout_ms) {
 }
 
 void hl_set_debug(bool enabled) {
-    // Global debug flag (could be per-client in future)
-    (void)enabled; // TODO: implement
+    atomic_store(&debug_enabled, enabled);
+}
+
+hl_error_t hl_client_load_markets(hl_client_t *client) {
+    if (!client) {
+        return HL_ERROR_INVALID_PARAMS;
+    }
+    
+    hl_markets_t markets = {0};
+    
+    pthread_mutex_lock(&client->mutex);
+    hl_error_t err = hl_fetch_markets(client, &markets);
+    if (err == HL_SUCCESS) {
+        if (client->markets_loaded) {
+            hl_markets_free(&client->markets);
+        }
+        client->markets = markets;
+        client->markets_loaded = true;
+    }
+    pthread_mutex_unlock(&client->mutex);
+    
+    return err;
+}
+
+const hl_markets_t* hl_client_get_markets(const hl_client_t *client) {
+    return client && client->markets_loaded ? &client->markets : NULL;
+}
+
+const hl_market_t* hl_client_get_market(const hl_client_t *client, const char *symbol) {
+    const hl_markets_t *markets = hl_client_get_markets(client);
+    if (!markets || !symbol) {
+        return NULL;
+    }
+    
+    for (size_t i = 0; i < markets->count; i++) {
+        if (strcmp(markets->markets[i].symbol, symbol) == 0) {
+            return &markets->markets[i];
+        }
+    }
+    return NULL;
+}
+
+const char* hl_client_get_wallet_address(const hl_client_t *client) {
+    return client ? client->wallet_address : NULL;
+}
+
+bool hl_client_is_testnet(const hl_client_t *client) {
+    return client ? client->testnet : false;
+}
+
+hl_http_client_t* hl_client_get_http_client(hl_client_t *client) {
+    return client ? client->http : NULL;
+}
+
+const char* hl_client_get_private_key(const hl_client_t *client) {
+    return client ? client->private_key : NULL;
+}
+
+pthread_mutex_t* hl_client_get_mutex(hl_client_t *client) {
+    return client ? &client->mutex : NULL;
+}
+
+void* hl_client_get_ws_extension(const hl_client_t *client) {
+    return client ? client->ws_extension : NULL;
+}
+
+void hl_client_set_ws_extension(hl_client_t *client, void *extension) {
+    if (client) {
+        client->ws_extension = extension;
+    }
 }
 
 const char* hl_error_string(hl_error_t error) {
@@ -180,6 +245,9 @@ const char* hl_error_string(hl_error_t error) {
         case HL_ERROR_JSON: return "JSON error";
         case HL_ERROR_MEMORY: return "Memory allocation failed";
         case HL_ERROR_TIMEOUT: return "Operation timed out";
+        case HL_ERROR_NOT_IMPLEMENTED: return "Not implemented";
+        case HL_ERROR_NOT_FOUND: return "Not found";
+        case HL_ERROR_PARSE: return "Parse error";
         default: return "Unknown error";
     }
 }
@@ -187,21 +255,3 @@ const char* hl_error_string(hl_error_t error) {
 const char* hl_version(void) {
     return HL_VERSION_STRING;
 }
-
-// Internal accessor for other modules
-const char* hl_client_get_wallet_address(hl_client_t *client) {
-    return client ? client->wallet_address : NULL;
-}
-
-const char* hl_client_get_private_key(hl_client_t *client) {
-    return client ? client->private_key : NULL;
-}
-
-bool hl_client_is_testnet(hl_client_t *client) {
-    return client ? client->testnet : false;
-}
-
-pthread_mutex_t* hl_client_get_mutex(hl_client_t *client) {
-    return client ? &client->mutex : NULL;
-}
-

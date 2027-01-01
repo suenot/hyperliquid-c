@@ -49,10 +49,14 @@ struct exchange_trader {
 };
 
 // Internal client accessors (used by trading/account/market modules)
-const char* hl_client_get_wallet_address_old(hl_client_t *client);
-const char* hl_client_get_private_key_old(hl_client_t *client);
-bool hl_client_is_testnet_old(hl_client_t *client);
-pthread_mutex_t* hl_client_get_mutex_old(hl_client_t *client);
+// The other accessors are public, see hl_client.h
+
+/** Recursive lock of the client, or NULL for a NULL client */
+pthread_mutex_t* hl_client_get_mutex(hl_client_t *client);
+
+/** State of websocket.c: set by hl_ws_init_client(), freed by hl_ws_cleanup_client() */
+void* hl_client_get_ws_extension(const hl_client_t *client);
+void hl_client_set_ws_extension(hl_client_t *client, void *extension);
 
 /**
  * @brief POST a JSON body to the API of the client's network

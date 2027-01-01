@@ -5,6 +5,7 @@
 
 #include "hyperliquid.h"
 #include "hl_internal.h"
+#include "hl_ws_client.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -35,7 +36,7 @@ static const char* add_subscription(hl_client_t* client, const char* channel,
                                    void* user_data) {
     if (!client) return NULL;
 
-    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)client->ws_extension;
+    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)hl_client_get_ws_extension(client);
     if (!ws_ext) return NULL;
 
     // Expand subscription array if needed
@@ -124,8 +125,8 @@ bool hl_ws_init_client(hl_client_t* client, bool testnet) {
     hl_ws_client_set_error_callback(ws_ext->ws_client, ws_error_handler, client);
     hl_ws_client_set_connect_callback(ws_ext->ws_client, ws_connect_handler, client);
 
-    // Store extension in client (this assumes client has a ws_extension field)
-    client->ws_extension = ws_ext;
+    // Store extension in client
+    hl_client_set_ws_extension(client, ws_ext);
 
     return true;
 }
@@ -134,9 +135,9 @@ bool hl_ws_init_client(hl_client_t* client, bool testnet) {
  * @brief Cleanup WebSocket for client
  */
 void hl_ws_cleanup_client(hl_client_t* client) {
-    if (!client || !client->ws_extension) return;
+    if (!client || !hl_client_get_ws_extension(client)) return;
 
-    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)client->ws_extension;
+    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)hl_client_get_ws_extension(client);
 
     // Disconnect and destroy WebSocket client
     if (ws_ext->ws_client) {
@@ -148,7 +149,7 @@ void hl_ws_cleanup_client(hl_client_t* client) {
     free(ws_ext->subscriptions);
     free(ws_ext);
 
-    client->ws_extension = NULL;
+    hl_client_set_ws_extension(client, NULL);
 }
 
 /**
@@ -158,7 +159,7 @@ const char* hl_watch_ticker(hl_client_t* client, const char* symbol,
                            hl_ws_data_callback_t callback, void* user_data) {
     if (!client || !symbol || !callback) return NULL;
 
-    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)client->ws_extension;
+    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)hl_client_get_ws_extension(client);
     if (!ws_ext) return NULL;
 
     // Connect if not connected
@@ -199,7 +200,7 @@ const char* hl_watch_order_book(hl_client_t* client, const char* symbol, uint32_
                                hl_ws_data_callback_t callback, void* user_data) {
     if (!client || !symbol || !callback) return NULL;
 
-    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)client->ws_extension;
+    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)hl_client_get_ws_extension(client);
     if (!ws_ext) return NULL;
 
     // Connect if not connected
@@ -229,7 +230,7 @@ const char* hl_watch_ohlcv(hl_client_t* client, const char* symbol, const char* 
                           hl_ws_data_callback_t callback, void* user_data) {
     if (!client || !symbol || !timeframe || !callback) return NULL;
 
-    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)client->ws_extension;
+    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)hl_client_get_ws_extension(client);
     if (!ws_ext) return NULL;
 
     // Connect if not connected
@@ -259,7 +260,7 @@ const char* hl_watch_trades(hl_client_t* client, const char* symbol,
                            hl_ws_data_callback_t callback, void* user_data) {
     if (!client || !symbol || !callback) return NULL;
 
-    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)client->ws_extension;
+    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)hl_client_get_ws_extension(client);
     if (!ws_ext) return NULL;
 
     // Connect if not connected
@@ -289,7 +290,7 @@ const char* hl_watch_orders(hl_client_t* client, const char* symbol,
                            hl_ws_data_callback_t callback, void* user_data) {
     if (!client || !callback) return NULL;
 
-    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)client->ws_extension;
+    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)hl_client_get_ws_extension(client);
     if (!ws_ext) return NULL;
 
     // Connect if not connected
@@ -300,7 +301,7 @@ const char* hl_watch_orders(hl_client_t* client, const char* symbol,
     }
 
     // Subscribe to user orders channel
-    const char* user_address = hl_client_get_wallet_address_old(client);
+    const char* user_address = hl_client_get_wallet_address(client);
     if (!user_address) return NULL;
 
     char subscription_msg[256];
@@ -322,7 +323,7 @@ const char* hl_watch_my_trades(hl_client_t* client, const char* symbol,
                               hl_ws_data_callback_t callback, void* user_data) {
     if (!client || !callback) return NULL;
 
-    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)client->ws_extension;
+    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)hl_client_get_ws_extension(client);
     if (!ws_ext) return NULL;
 
     // Connect if not connected
@@ -333,7 +334,7 @@ const char* hl_watch_my_trades(hl_client_t* client, const char* symbol,
     }
 
     // Subscribe to user fills channel
-    const char* user_address = hl_client_get_wallet_address_old(client);
+    const char* user_address = hl_client_get_wallet_address(client);
     if (!user_address) return NULL;
 
     char subscription_msg[256];
@@ -352,9 +353,9 @@ const char* hl_watch_my_trades(hl_client_t* client, const char* symbol,
  * @brief Unwatch subscription
  */
 bool hl_unwatch(hl_client_t* client, const char* subscription_id) {
-    if (!client || !subscription_id || !client->ws_extension) return false;
+    if (!client || !subscription_id || !hl_client_get_ws_extension(client)) return false;
 
-    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)client->ws_extension;
+    hl_client_ws_extension_t* ws_ext = (hl_client_ws_extension_t*)hl_client_get_ws_extension(client);
 
     // Find and deactivate subscription
     for (size_t i = 0; i < ws_ext->subscription_count; i++) {
