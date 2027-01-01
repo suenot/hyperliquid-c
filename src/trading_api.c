@@ -27,51 +27,17 @@ static uint64_t get_timestamp_ms(void) {
 }
 
 /**
- * @brief Get asset ID for a symbol (fetches from markets API)
+ * @brief Get the asset ID for a symbol, or an error and its text
  */
-static uint32_t get_asset_id(hl_client_t* client, const char *symbol) {
-    // Create full symbol (e.g., "BTC" -> "BTC/USDC:USDC")
-    char full_symbol[64];
-    snprintf(full_symbol, sizeof(full_symbol), "%s/USDC:USDC", symbol);
-
-    // Fetch markets if not already cached
-    hl_markets_t markets = {0};
-    hl_error_t err = hl_fetch_markets(client, &markets);
-    if (err != HL_SUCCESS) {
-        return 0; // fallback
+static hl_error_t find_asset(hl_client_t* client, const char* symbol, uint32_t* asset_id,
+                             char* error, size_t error_size) {
+    hl_error_t err = hl_client_get_asset_id(client, symbol, asset_id);
+    if (err == HL_ERROR_INVALID_SYMBOL) {
+        snprintf(error, error_size, "Unknown symbol: %s", symbol);
+    } else if (err != HL_SUCCESS) {
+        snprintf(error, error_size, "Asset ID lookup failed: %s", hl_error_string(err));
     }
-
-    uint32_t asset_id = 0;
-    err = hl_get_asset_id(&markets, full_symbol, &asset_id);
-
-    // Free markets
-    hl_markets_free(&markets);
-
-    return (err == HL_SUCCESS) ? asset_id : 0;
-}
-
-/**
- * @brief Convert lv3_error_t to hl_error_t
- */
-static hl_error_t lv3_to_hl_error(lv3_error_t err) {
-    switch (err) {
-        case LV3_SUCCESS:
-            return HL_SUCCESS;
-        case LV3_ERROR_INVALID_PARAMS:
-            return HL_ERROR_INVALID_PARAMS;
-        case LV3_ERROR_NETWORK:
-            return HL_ERROR_NETWORK;
-        case LV3_ERROR_EXCHANGE:
-            return HL_ERROR_API;
-        case LV3_ERROR_JSON:
-            return HL_ERROR_JSON;
-        case LV3_ERROR_MEMORY:
-            return HL_ERROR_MEMORY;
-        case LV3_ERROR_TIMEOUT:
-            return HL_ERROR_TIMEOUT;
-        default:
-            return HL_ERROR_API;
-    }
+    return err;
 }
 
 /**
@@ -111,11 +77,12 @@ hl_error_t hl_place_order(hl_client_t* client,
     pthread_mutex_lock(mutex);
     
     // Get asset ID
-    uint32_t asset_id = get_asset_id(client, request->symbol);
-    if (asset_id == 0 && strcmp(request->symbol, "SOL") != 0) {
+    uint32_t asset_id = 0;
+    hl_error_t asset_err = find_asset(client, request->symbol, &asset_id,
+                                      result->error, sizeof(result->error));
+    if (asset_err != HL_SUCCESS) {
         pthread_mutex_unlock(mutex);
-        snprintf(result->error, sizeof(result->error), "Unknown symbol: %s", request->symbol);
-        return HL_ERROR_INVALID_SYMBOL;
+        return asset_err;
     }
     
     // Build order structure
@@ -179,7 +146,7 @@ hl_error_t hl_place_order(hl_client_t* client,
         snprintf(result->error, sizeof(result->error), "HTTP request failed: %d", 
                  response.status_code);
         http_response_free(&response);
-        return lv3_to_hl_error(err);
+        return err != LV3_SUCCESS ? lv3_to_hl_error(err) : HL_ERROR_API;
     }
     
     // Parse response JSON
@@ -245,11 +212,12 @@ hl_error_t hl_cancel_order(hl_client_t* client,
     pthread_mutex_lock(mutex);
     
     // Get asset ID
-    uint32_t asset_id = get_asset_id(client, symbol);
-    if (asset_id == 0 && strcmp(symbol, "SOL") != 0) {
+    uint32_t asset_id = 0;
+    hl_error_t asset_err = find_asset(client, symbol, &asset_id,
+                                      result->error, sizeof(result->error));
+    if (asset_err != HL_SUCCESS) {
         pthread_mutex_unlock(mutex);
-        snprintf(result->error, sizeof(result->error), "Unknown symbol: %s", symbol);
-        return HL_ERROR_INVALID_SYMBOL;
+        return asset_err;
     }
     
     // Parse order ID
@@ -309,7 +277,7 @@ hl_error_t hl_cancel_order(hl_client_t* client,
         snprintf(result->error, sizeof(result->error), "HTTP request failed: %d", 
                  response.status_code);
         http_response_free(&response);
-        return lv3_to_hl_error(err);
+        return err != LV3_SUCCESS ? lv3_to_hl_error(err) : HL_ERROR_API;
     }
     
     // Check response

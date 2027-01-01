@@ -32,43 +32,15 @@ hl_error_t hl_set_leverage(hl_client_t* client,
     // Get asset ID if symbol is specified
     uint32_t asset_id = 0;
     if (symbol) {
-        // Extract coin name from symbol (e.g., "BTC/USDC:USDC" -> "BTC")
-        char coin[32] = {0};
-        const char* separator = strchr(symbol, '/');
-        if (separator) {
-            size_t coin_len = separator - symbol;
-            if (coin_len < sizeof(coin)) {
-                memcpy(coin, symbol, coin_len);
-            }
-        } else {
-            // Assume symbol is just the coin name
-            strncpy(coin, symbol, sizeof(coin) - 1);
-        }
-
-        // Get asset ID from coin name
-        // For simplicity, use a basic mapping (in production, this would query the API)
-        if (strcmp(coin, "BTC") == 0) asset_id = 1;
-        else if (strcmp(coin, "ETH") == 0) asset_id = 2;
-        else if (strcmp(coin, "SOL") == 0) asset_id = 3;
-        else if (strcmp(coin, "USDC") == 0) asset_id = 0;
-        else {
-            // Try to get from markets (simplified approach)
-            hl_markets_t markets = {0};
-            if (hl_fetch_markets(client, &markets) == HL_SUCCESS) {
-                for (size_t i = 0; i < markets.count; i++) {
-                    if (strcmp(markets.markets[i].base, coin) == 0) {
-                        asset_id = markets.markets[i].asset_id;
-                        break;
-                    }
-                }
-                hl_markets_free(&markets);
-            }
+        hl_error_t asset_err = hl_client_get_asset_id(client, symbol, &asset_id);
+        if (asset_err != HL_SUCCESS) {
+            return asset_err;
         }
     }
 
     // Create leverage action
     char action_json[1024];
-    if (symbol && asset_id > 0) {
+    if (symbol) {
         // Set leverage for specific asset
         snprintf(action_json, sizeof(action_json),
                  "[{\"type\":\"updateLeverage\",\"leverage\":%d,\"asset\":%u}]",

@@ -1,6 +1,6 @@
 /**
  * @file client.c
- * @brief Client handle: credentials, HTTP connection, lock and market cache
+ * @brief Client handle: credentials, HTTP connection, lock, asset ids and market cache
  */
 
 // pthread_mutexattr_settype() is hidden by glibc with -std=c11
@@ -15,6 +15,9 @@
 #include <limits.h>
 #include <stdatomic.h>
 #include <pthread.h>
+#include <cjson/cJSON.h>
+
+#define META_REQUEST "{\"type\":\"meta\"}"
 
 #define MAINNET_URL "https://api.hyperliquid.xyz"
 #define TESTNET_URL "https://api.hyperliquid-testnet.xyz"
@@ -31,6 +34,7 @@ struct hl_client {
     bool testnet;
     http_client_t *http;
     pthread_mutex_t mutex;
+    cJSON *meta;                                 // answer to META_REQUEST, source of asset ids
     hl_markets_t markets;                        // filled by hl_client_load_markets()
     bool markets_loaded;
     void *ws_extension;                          // owned by websocket.c
@@ -107,6 +111,7 @@ void hl_client_destroy(hl_client_t *client) {
     }
     
     http_client_destroy(client->http);
+    cJSON_Delete(client->meta);
     if (client->markets_loaded) {
         hl_markets_free(&client->markets);
     }
@@ -117,7 +122,7 @@ void hl_client_destroy(hl_client_t *client) {
 
 bool hl_test_connection(hl_client_t *client) {
     http_response_t response = {0};
-    lv3_error_t err = hl_client_post(client, "/info", "{\"type\":\"meta\"}", &response);
+    lv3_error_t err = hl_client_post(client, "/info", META_REQUEST, &response);
     bool connected = (err == LV3_SUCCESS && response.status_code == 200);
     
     http_response_free(&response);
@@ -159,6 +164,73 @@ void hl_set_timeout(hl_client_t *client, uint32_t timeout_ms) {
 
 void hl_set_debug(bool enabled) {
     atomic_store(&debug_enabled, enabled);
+}
+
+hl_error_t hl_asset_id_from_meta(const cJSON *meta, const char *symbol, uint32_t *asset_id) {
+    if (!symbol || !asset_id) {
+        return HL_ERROR_INVALID_PARAMS;
+    }
+    
+    const cJSON *universe = cJSON_GetObjectItemCaseSensitive(meta, "universe");
+    if (!cJSON_IsArray(universe)) {
+        return HL_ERROR_PARSE;
+    }
+    
+    // "BTC" or "BTC/USDC:USDC". "BTC/USDC" is a spot pair, another market.
+    size_t coin_len = strcspn(symbol, "/");
+    if (symbol[coin_len] != '\0' && strcmp(symbol + coin_len, "/USDC:USDC") != 0) {
+        return HL_ERROR_INVALID_SYMBOL;
+    }
+    
+    uint32_t index = 0;
+    const cJSON *asset;
+    cJSON_ArrayForEach(asset, universe) {
+        const char *name = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(asset, "name"));
+        if (name && strlen(name) == coin_len && memcmp(name, symbol, coin_len) == 0) {
+            *asset_id = index;
+            return HL_SUCCESS;
+        }
+        index++;
+    }
+    return HL_ERROR_INVALID_SYMBOL;
+}
+
+static hl_error_t load_meta(hl_client_t *client) {
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", META_REQUEST, &response);
+    hl_error_t result = lv3_to_hl_error(err);
+    
+    if (result == HL_SUCCESS && response.status_code != 200) {
+        result = HL_ERROR_API;
+    }
+    if (result == HL_SUCCESS) {
+        cJSON *meta = cJSON_Parse(response.body);
+        // An empty list is not kept: it would make every symbol unknown for good
+        if (cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(meta, "universe")) > 0) {
+            client->meta = meta;
+        } else {
+            cJSON_Delete(meta);
+            result = HL_ERROR_PARSE;
+        }
+    }
+    
+    http_response_free(&response);
+    return result;
+}
+
+hl_error_t hl_client_get_asset_id(hl_client_t *client, const char *symbol, uint32_t *asset_id) {
+    if (!client || !symbol || !asset_id) {
+        return HL_ERROR_INVALID_PARAMS;
+    }
+    
+    pthread_mutex_lock(&client->mutex);
+    hl_error_t err = client->meta ? HL_SUCCESS : load_meta(client);
+    if (err == HL_SUCCESS) {
+        err = hl_asset_id_from_meta(client->meta, symbol, asset_id);
+    }
+    pthread_mutex_unlock(&client->mutex);
+    
+    return err;
 }
 
 hl_error_t hl_client_load_markets(hl_client_t *client) {
