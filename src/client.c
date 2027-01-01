@@ -4,12 +4,14 @@
  */
 
 #include "hyperliquid.h"
+#include "hl_internal.h"
 #include "hl_http.h"
 #include "hl_crypto_internal.h"
 #include "hl_msgpack.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include <pthread.h>
 
 /**
@@ -20,7 +22,6 @@ struct hl_client {
     char private_key[65];          // 64 hex + null
     bool testnet;
     http_client_t *http;           // HTTP client handle
-    uint32_t timeout_ms;
     pthread_mutex_t mutex;         // Thread safety
     bool debug;
 };
@@ -67,11 +68,16 @@ hl_client_t* hl_client_create(const char *wallet_address,
     strncpy(client->wallet_address, wallet_copy, sizeof(client->wallet_address) - 1);
     strncpy(client->private_key, key_copy, sizeof(client->private_key) - 1);
     client->testnet = testnet;
-    client->timeout_ms = 30000; // 30 seconds default
     client->debug = false;
     
-    // Initialize mutex
-    if (pthread_mutex_init(&client->mutex, NULL) != 0) {
+    // Initialize mutex. It is recursive because order functions hold it while
+    // they call hl_client_post(), which takes it too.
+    pthread_mutexattr_t attr;
+    pthread_mutexattr_init(&attr);
+    pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
+    int mutex_err = pthread_mutex_init(&client->mutex, &attr);
+    pthread_mutexattr_destroy(&attr);
+    if (mutex_err != 0) {
         free(client);
         return NULL;
     }
@@ -112,38 +118,46 @@ bool hl_test_connection(hl_client_t *client) {
         return false;
     }
     
-    // Lock mutex
-    pthread_mutex_lock(&client->mutex);
-    
-    // Build URL
-    const char *base_url = client->testnet ? 
-        "https://api.hyperliquid-testnet.xyz" :
-        "https://api.hyperliquid.xyz";
-    
-    char url[256];
-    snprintf(url, sizeof(url), "%s/info", base_url);
-    
     // POST request to /info with minimal body
-    const char *body = "{\"type\":\"meta\"}";
-    const char *headers = "Content-Type: application/json";
-    
     http_response_t response = {0};
-    lv3_error_t result = http_client_post(client->http, url, body, headers, &response);
+    lv3_error_t result = hl_client_post(client, "/info", "{\"type\":\"meta\"}", &response);
     
     bool success = (result == LV3_SUCCESS && response.status_code == 200);
     
     http_response_free(&response);
     
-    // Unlock mutex
-    pthread_mutex_unlock(&client->mutex);
-    
     return success;
 }
 
-void hl_set_timeout(hl_client_t *client, uint32_t timeout_ms) {
-    if (client) {
-        client->timeout_ms = timeout_ms;
+lv3_error_t hl_client_post(hl_client_t *client, const char *path, const char *body,
+                           http_response_t *response) {
+    if (!client || !path || !body || !response) {
+        return LV3_ERROR_INVALID_PARAMS;
     }
+    
+    const char *base_url = client->testnet ? 
+        "https://api.hyperliquid-testnet.xyz" :
+        "https://api.hyperliquid.xyz";
+    
+    char url[256];
+    snprintf(url, sizeof(url), "%s%s", base_url, path);
+    
+    pthread_mutex_lock(&client->mutex);
+    lv3_error_t err = http_client_post(client->http, url, body,
+                                       "Content-Type: application/json", response);
+    pthread_mutex_unlock(&client->mutex);
+    
+    return err;
+}
+
+void hl_set_timeout(hl_client_t *client, uint32_t timeout_ms) {
+    if (!client || timeout_ms > INT_MAX) {
+        return;
+    }
+    
+    pthread_mutex_lock(&client->mutex);
+    http_client_set_timeout(client->http, (int)timeout_ms);
+    pthread_mutex_unlock(&client->mutex);
 }
 
 void hl_set_debug(bool enabled) {
@@ -185,10 +199,6 @@ const char* hl_client_get_private_key(hl_client_t *client) {
 
 bool hl_client_is_testnet(hl_client_t *client) {
     return client ? client->testnet : false;
-}
-
-http_client_t* hl_client_get_http(hl_client_t *client) {
-    return client ? client->http : NULL;
 }
 
 pthread_mutex_t* hl_client_get_mutex(hl_client_t *client) {

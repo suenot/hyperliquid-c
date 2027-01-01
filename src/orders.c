@@ -41,34 +41,32 @@ hl_error_t hl_fetch_open_orders(hl_client_t* client,
              "{\"type\":\"frontendOpenOrders\",\"user\":\"%s\"}", user_address);
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array of orders
     if (!cJSON_IsArray(json)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     int array_size = cJSON_GetArraySize(json);
     if (array_size == 0) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_SUCCESS; // No orders
     }
 
@@ -76,7 +74,7 @@ hl_error_t hl_fetch_open_orders(hl_client_t* client,
     orders->orders = calloc(array_size, sizeof(hl_order_t));
     if (!orders->orders) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -99,7 +97,7 @@ hl_error_t hl_fetch_open_orders(hl_client_t* client,
     orders->count = valid_orders;
 
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }
@@ -132,34 +130,32 @@ hl_error_t hl_fetch_closed_orders(hl_client_t* client,
              "{\"type\":\"historicalOrders\",\"user\":\"%s\"}", user_address);
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array of orders
     if (!cJSON_IsArray(json)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     int array_size = cJSON_GetArraySize(json);
     if (array_size == 0) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_SUCCESS; // No orders
     }
 
@@ -167,7 +163,7 @@ hl_error_t hl_fetch_closed_orders(hl_client_t* client,
     hl_order_t* all_orders = calloc(array_size, sizeof(hl_order_t));
     if (!all_orders) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -197,7 +193,7 @@ hl_error_t hl_fetch_closed_orders(hl_client_t* client,
         if (!orders->orders) {
             free(all_orders);
             cJSON_Delete(json);
-            http_response_free(response);
+            http_response_free(&response);
             return HL_ERROR_MEMORY;
         }
 
@@ -214,7 +210,7 @@ hl_error_t hl_fetch_closed_orders(hl_client_t* client,
 
     free(all_orders);
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }
@@ -247,34 +243,32 @@ hl_error_t hl_fetch_canceled_orders(hl_client_t* client,
              "{\"type\":\"historicalOrders\",\"user\":\"%s\"}", user_address);
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array of orders
     if (!cJSON_IsArray(json)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     int array_size = cJSON_GetArraySize(json);
     if (array_size == 0) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_SUCCESS; // No orders
     }
 
@@ -282,7 +276,7 @@ hl_error_t hl_fetch_canceled_orders(hl_client_t* client,
     hl_order_t* all_orders = calloc(array_size, sizeof(hl_order_t));
     if (!all_orders) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -312,7 +306,7 @@ hl_error_t hl_fetch_canceled_orders(hl_client_t* client,
         if (!orders->orders) {
             free(all_orders);
             cJSON_Delete(json);
-            http_response_free(response);
+            http_response_free(&response);
             return HL_ERROR_MEMORY;
         }
 
@@ -329,7 +323,7 @@ hl_error_t hl_fetch_canceled_orders(hl_client_t* client,
 
     free(all_orders);
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }
@@ -362,34 +356,32 @@ hl_error_t hl_fetch_canceled_and_closed_orders(hl_client_t* client,
              "{\"type\":\"historicalOrders\",\"user\":\"%s\"}", user_address);
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array of orders
     if (!cJSON_IsArray(json)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     int array_size = cJSON_GetArraySize(json);
     if (array_size == 0) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_SUCCESS; // No orders
     }
 
@@ -397,7 +389,7 @@ hl_error_t hl_fetch_canceled_and_closed_orders(hl_client_t* client,
     hl_order_t* all_orders = calloc(array_size, sizeof(hl_order_t));
     if (!all_orders) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -427,7 +419,7 @@ hl_error_t hl_fetch_canceled_and_closed_orders(hl_client_t* client,
         if (!orders->orders) {
             free(all_orders);
             cJSON_Delete(json);
-            http_response_free(response);
+            http_response_free(&response);
             return HL_ERROR_MEMORY;
         }
 
@@ -444,7 +436,7 @@ hl_error_t hl_fetch_canceled_and_closed_orders(hl_client_t* client,
 
     free(all_orders);
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }
@@ -538,27 +530,25 @@ hl_error_t hl_fetch_order(hl_client_t* client,
              user_address, order_id);
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response should be an object with order status
     if (!cJSON_IsObject(json)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -566,7 +556,7 @@ hl_error_t hl_fetch_order(hl_client_t* client,
     hl_error_t parse_err = parse_order_from_json(json, order);
 
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return parse_err;
 }

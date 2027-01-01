@@ -172,10 +172,10 @@ void hl_client_destroy(hl_client_t *client);
 bool hl_test_connection(hl_client_t *client);
 
 /**
- * @brief Set HTTP timeout
+ * @brief Set the time limit of each HTTP request (30 seconds by default)
  * 
  * @param client Client handle
- * @param timeout_ms Timeout in milliseconds
+ * @param timeout_ms Timeout in milliseconds; 0 and values above INT_MAX are ignored
  */
 void hl_set_timeout(hl_client_t *client, uint32_t timeout_ms);
 

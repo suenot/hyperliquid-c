@@ -44,27 +44,25 @@ hl_error_t hl_fetch_funding_rates(hl_client_t* client, hl_funding_rates_t* rates
     char request_body[256] = "{\"type\":\"metaAndAssetCtxs\"}";
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array: [meta, assetCtxs]
     if (!cJSON_IsArray(json) || cJSON_GetArraySize(json) != 2) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -74,7 +72,7 @@ hl_error_t hl_fetch_funding_rates(hl_client_t* client, hl_funding_rates_t* rates
 
     if (!meta || !cJSON_IsObject(meta) || !asset_ctxs || !cJSON_IsArray(asset_ctxs)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -82,7 +80,7 @@ hl_error_t hl_fetch_funding_rates(hl_client_t* client, hl_funding_rates_t* rates
     cJSON* universe = cJSON_GetObjectItem(meta, "universe");
     if (!universe || !cJSON_IsArray(universe)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -91,7 +89,7 @@ hl_error_t hl_fetch_funding_rates(hl_client_t* client, hl_funding_rates_t* rates
 
     if (universe_size != ctxs_size) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -99,7 +97,7 @@ hl_error_t hl_fetch_funding_rates(hl_client_t* client, hl_funding_rates_t* rates
     rates->rates = calloc(ctxs_size, sizeof(hl_funding_rate_t));
     if (!rates->rates) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -194,7 +192,7 @@ hl_error_t hl_fetch_funding_rates(hl_client_t* client, hl_funding_rates_t* rates
     rates->count = valid_rates;
 
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }
@@ -269,34 +267,32 @@ hl_error_t hl_fetch_funding_rate_history(hl_client_t* client,
     }
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array of funding history entries
     if (!cJSON_IsArray(json)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     int array_size = cJSON_GetArraySize(json);
     if (array_size == 0) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_SUCCESS; // No history
     }
 
@@ -304,7 +300,7 @@ hl_error_t hl_fetch_funding_rate_history(hl_client_t* client,
     history->entries = calloc(array_size, sizeof(hl_funding_history_entry_t));
     if (!history->entries) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -354,7 +350,7 @@ hl_error_t hl_fetch_funding_rate_history(hl_client_t* client,
     history->count = valid_entries;
 
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }
@@ -397,34 +393,32 @@ hl_error_t hl_fetch_funding_history(hl_client_t* client,
     snprintf(request_body, sizeof(request_body), "%s}", base_request);
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array of funding entries
     if (!cJSON_IsArray(json)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     int array_size = cJSON_GetArraySize(json);
     if (array_size == 0) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_SUCCESS; // No funding history
     }
 
@@ -432,7 +426,7 @@ hl_error_t hl_fetch_funding_history(hl_client_t* client,
     history->entries = calloc(array_size, sizeof(hl_funding_history_entry_t));
     if (!history->entries) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -512,7 +506,7 @@ hl_error_t hl_fetch_funding_history(hl_client_t* client,
     history->count = valid_entries;
 
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }

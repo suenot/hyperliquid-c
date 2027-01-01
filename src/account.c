@@ -4,26 +4,12 @@
  */
 
 #include "hyperliquid.h"
-#include "hl_http.h"
+#include "hl_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include <cjson/cJSON.h>
-
-// Internal client accessor (from client.c)
-extern const char* hl_client_get_wallet_address_old(hl_client_t* client);
-extern bool hl_client_is_testnet(hl_client_t* client);
-extern void* hl_client_get_http(hl_client_t* client);
-
-/**
- * @brief Get base URL for client
- */
-static const char* get_base_url(hl_client_t* client) {
-    return hl_client_is_testnet(client) ?
-        "https://api.hyperliquid-testnet.xyz" :
-        "https://api.hyperliquid.xyz";
-}
 
 /**
  * @brief Fetch perpetual account balance
@@ -34,24 +20,15 @@ static hl_error_t fetch_perpetual_balance(hl_client_t* client, hl_balance_t* bal
         return HL_ERROR_INVALID_PARAMS;
     }
 
-    http_client_t* http = (http_client_t*)hl_client_get_http(client);
-    if (!http) {
-        return HL_ERROR_INVALID_PARAMS;
-    }
-
     // Build request
     char body[512];
     snprintf(body, sizeof(body),
              "{\"type\":\"clearinghouseState\",\"user\":\"%s\"}",
              wallet);
 
-    const char* base_url = get_base_url(client);
-    char url[256];
-    snprintf(url, sizeof(url), "%s/info", base_url);
-
     // Make request
     http_response_t response = {0};
-    lv3_error_t err = http_client_post(http, url, body, "Content-Type: application/json", &response);
+    lv3_error_t err = hl_client_post(client, "/info", body, &response);
 
     if (err != LV3_SUCCESS) {
         http_response_free(&response);
@@ -153,24 +130,15 @@ static hl_error_t fetch_spot_balance(hl_client_t* client, hl_balance_t* balance)
         return HL_ERROR_INVALID_PARAMS;
     }
     
-    http_client_t* http = (http_client_t*)hl_client_get_http(client);
-    if (!http) {
-        return HL_ERROR_INVALID_PARAMS;
-    }
-    
     // Build request
     char body[512];
     snprintf(body, sizeof(body),
              "{\"type\":\"spotClearinghouseState\",\"user\":\"%s\"}",
              wallet);
     
-    const char* base_url = get_base_url(client);
-    char url[256];
-    snprintf(url, sizeof(url), "%s/info", base_url);
-    
     // Make request
     http_response_t response = {0};
-    lv3_error_t err = http_client_post(http, url, body, "Content-Type: application/json", &response);
+    lv3_error_t err = hl_client_post(client, "/info", body, &response);
     
     if (err != LV3_SUCCESS) {
         http_response_free(&response);
@@ -458,24 +426,15 @@ hl_error_t hl_fetch_positions(hl_client_t* client, hl_position_t** positions, si
         return HL_ERROR_INVALID_PARAMS;
     }
 
-    http_client_t* http = (http_client_t*)hl_client_get_http(client);
-    if (!http) {
-        return HL_ERROR_INVALID_PARAMS;
-    }
-
     // Build request - same as balance but we parse assetPositions
     char body[512];
     snprintf(body, sizeof(body),
              "{\"type\":\"clearinghouseState\",\"user\":\"%s\"}",
              wallet);
 
-    const char* base_url = get_base_url(client);
-    char url[256];
-    snprintf(url, sizeof(url), "%s/info", base_url);
-
     // Make request
     http_response_t response = {0};
-    lv3_error_t err = http_client_post(http, url, body, "Content-Type: application/json", &response);
+    lv3_error_t err = hl_client_post(client, "/info", body, &response);
 
     if (err != LV3_SUCCESS) {
         http_response_free(&response);
@@ -672,34 +631,32 @@ hl_error_t hl_fetch_ledger(hl_client_t* client,
     snprintf(request_body, sizeof(request_body), "%s}", base_request);
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array of ledger entries
     if (!cJSON_IsArray(json)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     int array_size = cJSON_GetArraySize(json);
     if (array_size == 0) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_SUCCESS; // No entries
     }
 
@@ -707,7 +664,7 @@ hl_error_t hl_fetch_ledger(hl_client_t* client,
     ledger->entries = calloc(array_size, sizeof(hl_ledger_entry_t));
     if (!ledger->entries) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -795,7 +752,7 @@ hl_error_t hl_fetch_ledger(hl_client_t* client,
     ledger->count = valid_entries;
 
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }

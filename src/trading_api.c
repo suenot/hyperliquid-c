@@ -92,10 +92,9 @@ hl_error_t hl_place_order(hl_client_t* client,
     const char* wallet = hl_client_get_wallet_address_old(client);
     const char* key = hl_client_get_private_key_old(client);
     bool testnet = hl_client_is_testnet_old(client);
-    http_client_t* http = hl_client_get_http_old(client);
     pthread_mutex_t* mutex = hl_client_get_mutex_old(client);
     
-    if (!wallet || !key || !http || !mutex) {
+    if (!wallet || !key || !mutex) {
         snprintf(result->error, sizeof(result->error), "Invalid client state");
         return HL_ERROR_INVALID_PARAMS;
     }
@@ -170,15 +169,9 @@ hl_error_t hl_place_order(hl_client_t* client,
              sig_s,
              signature[64]);
     
-    // Build URL
-    const char *base_url = testnet ? "https://api.hyperliquid-testnet.xyz" : "https://api.hyperliquid.xyz";
-    char url[512];
-    snprintf(url, sizeof(url), "%s/exchange", base_url);
-    
     // Make POST request
     http_response_t response = {0};
-    const char *headers = "Content-Type: application/json";
-    lv3_error_t err = http_client_post(http, url, json_body, headers, &response);
+    lv3_error_t err = hl_client_post(client, "/exchange", json_body, &response);
     
     pthread_mutex_unlock(mutex);
     
@@ -241,10 +234,9 @@ hl_error_t hl_cancel_order(hl_client_t* client,
     const char* wallet = hl_client_get_wallet_address_old(client);
     const char* key = hl_client_get_private_key_old(client);
     bool testnet = hl_client_is_testnet_old(client);
-    http_client_t* http = hl_client_get_http_old(client);
     pthread_mutex_t* mutex = hl_client_get_mutex_old(client);
     
-    if (!wallet || !key || !http || !mutex) {
+    if (!wallet || !key || !mutex) {
         snprintf(result->error, sizeof(result->error), "Invalid client state");
         return HL_ERROR_INVALID_PARAMS;
     }
@@ -307,15 +299,9 @@ hl_error_t hl_cancel_order(hl_client_t* client,
              sig_s,
              signature[64]);
     
-    // Build URL
-    const char *base_url = testnet ? "https://api.hyperliquid-testnet.xyz" : "https://api.hyperliquid.xyz";
-    char url[512];
-    snprintf(url, sizeof(url), "%s/exchange", base_url);
-    
     // Make POST request
     http_response_t response = {0};
-    const char *headers = "Content-Type: application/json";
-    lv3_error_t err = http_client_post(http, url, json_body, headers, &response);
+    lv3_error_t err = hl_client_post(client, "/exchange", json_body, &response);
     
     pthread_mutex_unlock(mutex);
     
