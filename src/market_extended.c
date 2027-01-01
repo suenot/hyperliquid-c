@@ -34,34 +34,32 @@ hl_error_t hl_fetch_tickers(hl_client_t* client,
     }
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array of [coin, mid_price] pairs
     if (!cJSON_IsArray(json)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     int array_size = cJSON_GetArraySize(json);
     if (array_size == 0) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_SUCCESS;
     }
 
@@ -70,7 +68,7 @@ hl_error_t hl_fetch_tickers(hl_client_t* client,
     tickers->tickers = calloc(max_tickers, sizeof(hl_ticker_t));
     if (!tickers->tickers) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -130,7 +128,7 @@ hl_error_t hl_fetch_tickers(hl_client_t* client,
     tickers->count = valid_tickers;
 
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }

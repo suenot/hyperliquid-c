@@ -4,29 +4,15 @@
  */
 
 #include "hyperliquid.h"
-#include "hl_http.h"
+#include "hl_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <cjson/cJSON.h>
 
-// Internal client accessor (from client.c)
-extern const char* hl_client_get_wallet_address(hl_client_t* client);
-extern bool hl_client_is_testnet(hl_client_t* client);
-extern void* hl_client_get_http(hl_client_t* client);
-
 // Forward declaration for internal function from markets.c
 extern hl_error_t parse_swap_market(cJSON* universe_item, cJSON* context_item, int base_id, hl_market_t* market);
-
-/**
- * @brief Get base URL for client
- */
-static const char* get_base_url(hl_client_t* client) {
-    return hl_client_is_testnet(client) ?
-        "https://api.hyperliquid-testnet.xyz" :
-        "https://api.hyperliquid.xyz";
-}
 
 /**
  * @brief Create ISO 8601 datetime string from timestamp
@@ -94,22 +80,13 @@ static hl_error_t parse_ticker_from_market(const hl_market_t* market, hl_ticker_
  * @brief Fetch fresh market data from API
  */
 static hl_error_t fetch_fresh_market_data(hl_client_t* client, hl_markets_t* markets) {
-    http_client_t* http = (http_client_t*)hl_client_get_http(client);
-    if (!http) {
-        return HL_ERROR_INVALID_PARAMS;
-    }
-
     // Build request for both swap and spot markets
     char body[512];
     snprintf(body, sizeof(body), "{\"type\":\"metaAndAssetCtxs\"}");
 
-    const char* base_url = get_base_url(client);
-    char url[256];
-    snprintf(url, sizeof(url), "%s/info", base_url);
-
     // Make request
     http_response_t response = {0};
-    lv3_error_t err = http_client_post(http, url, body, "Content-Type: application/json", &response);
+    lv3_error_t err = hl_client_post(client, "/info", body, &response);
 
     if (err != LV3_SUCCESS) {
         http_response_free(&response);

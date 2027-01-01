@@ -44,20 +44,18 @@ hl_error_t hl_fetch_currencies(hl_client_t* client, hl_currencies_t* currencies)
     char request_body[256] = "{\"type\":\"meta\"}";
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -65,14 +63,14 @@ hl_error_t hl_fetch_currencies(hl_client_t* client, hl_currencies_t* currencies)
     cJSON* universe = cJSON_GetObjectItem(json, "universe");
     if (!universe || !cJSON_IsArray(universe)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     int array_size = cJSON_GetArraySize(universe);
     if (array_size == 0) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_SUCCESS;
     }
 
@@ -80,7 +78,7 @@ hl_error_t hl_fetch_currencies(hl_client_t* client, hl_currencies_t* currencies)
     currencies->currencies = calloc(array_size, sizeof(hl_currency_t));
     if (!currencies->currencies) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -132,7 +130,7 @@ hl_error_t hl_fetch_currencies(hl_client_t* client, hl_currencies_t* currencies)
     currencies->count = valid_currencies;
 
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }

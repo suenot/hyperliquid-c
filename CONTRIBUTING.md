@@ -17,13 +17,13 @@ Thank you for helping. The library does not build yet, so almost any fix from th
 
 ## Check it
 
-Quick start: install the dependencies from the [README](README.md#set-up), then build and run the offline tests of hashing and signing:
+Quick start: install the dependencies from the [README](README.md#set-up), then build and run the offline tests of hashing, signing and HTTP:
 
 ```sh
-make -f Makefile.test test_minimal test_signing
+make -f Makefile.test test_minimal test_signing test_http
 ```
 
-Both must end with `All tests passed`. The other targets do not build yet.
+Each must end with `All tests passed`. The other targets do not build yet.
 
 `test_signing` compares with vectors from the official Python SDK. When it fails, fix the C code, never the vector. To add a vector, edit `tests/unit/generate_signing_vectors.py` and follow its header.
 

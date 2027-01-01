@@ -4,26 +4,12 @@
  */
 
 #include "hyperliquid.h"
-#include "hl_http.h"
+#include "hl_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include <cjson/cJSON.h>
-
-// Internal client accessor (from client.c)
-extern const char* hl_client_get_wallet_address(hl_client_t* client);
-extern bool hl_client_is_testnet(hl_client_t* client);
-extern void* hl_client_get_http(hl_client_t* client);
-
-/**
- * @brief Get base URL for client
- */
-static const char* get_base_url(hl_client_t* client) {
-    return hl_client_is_testnet(client) ?
-        "https://api.hyperliquid-testnet.xyz" :
-        "https://api.hyperliquid.xyz";
-}
 
 /**
  * @brief Parse single swap market from JSON
@@ -115,22 +101,13 @@ hl_error_t parse_swap_market(cJSON* universe_item, cJSON* context_item, int base
  * @brief Fetch perpetual swap markets
  */
 static hl_error_t fetch_swap_markets(hl_client_t* client, hl_markets_t* markets) {
-    http_client_t* http = (http_client_t*)hl_client_get_http(client);
-    if (!http) {
-        return HL_ERROR_INVALID_PARAMS;
-    }
-
     // Build request for swap markets
     char body[512];
     snprintf(body, sizeof(body), "{\"type\":\"metaAndAssetCtxs\"}");
 
-    const char* base_url = get_base_url(client);
-    char url[256];
-    snprintf(url, sizeof(url), "%s/info", base_url);
-
     // Make request
     http_response_t response = {0};
-    lv3_error_t err = http_client_post(http, url, body, "Content-Type: application/json", &response);
+    lv3_error_t err = hl_client_post(client, "/info", body, &response);
 
     if (err != LV3_SUCCESS) {
         http_response_free(&response);
@@ -294,22 +271,13 @@ static hl_error_t parse_spot_market(cJSON* universe_item, cJSON* context_item, c
  * @brief Fetch spot markets
  */
 static hl_error_t fetch_spot_markets(hl_client_t* client, hl_markets_t* markets) {
-    http_client_t* http = (http_client_t*)hl_client_get_http(client);
-    if (!http) {
-        return HL_ERROR_INVALID_PARAMS;
-    }
-
     // Build request for spot markets
     char body[512];
     snprintf(body, sizeof(body), "{\"type\":\"spotMetaAndAssetCtxs\"}");
 
-    const char* base_url = get_base_url(client);
-    char url[256];
-    snprintf(url, sizeof(url), "%s/info", base_url);
-
     // Make request
     http_response_t response = {0};
-    lv3_error_t err = http_client_post(http, url, body, "Content-Type: application/json", &response);
+    lv3_error_t err = hl_client_post(client, "/info", body, &response);
 
     if (err != LV3_SUCCESS) {
         http_response_free(&response);
@@ -527,27 +495,25 @@ hl_error_t hl_fetch_open_interests(hl_client_t* client,
     char request_body[256] = "{\"type\":\"metaAndAssetCtxs\"}";
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/info", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/info", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response || response->status_code != 200) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS || response.status_code != 200) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Parse JSON response
-    cJSON* json = cJSON_Parse(response->body);
+    cJSON* json = cJSON_Parse(response.body);
     if (!json) {
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
     // Response is an array: [meta, assetCtxs]
     if (!cJSON_IsArray(json) || cJSON_GetArraySize(json) != 2) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -557,7 +523,7 @@ hl_error_t hl_fetch_open_interests(hl_client_t* client,
 
     if (!meta || !cJSON_IsObject(meta) || !asset_ctxs || !cJSON_IsArray(asset_ctxs)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -565,7 +531,7 @@ hl_error_t hl_fetch_open_interests(hl_client_t* client,
     cJSON* universe = cJSON_GetObjectItem(meta, "universe");
     if (!universe || !cJSON_IsArray(universe)) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -574,7 +540,7 @@ hl_error_t hl_fetch_open_interests(hl_client_t* client,
 
     if (universe_size != ctxs_size) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_JSON;
     }
 
@@ -582,7 +548,7 @@ hl_error_t hl_fetch_open_interests(hl_client_t* client,
     interests->interests = calloc(ctxs_size, sizeof(hl_open_interest_t));
     if (!interests->interests) {
         cJSON_Delete(json);
-        http_response_free(response);
+        http_response_free(&response);
         return HL_ERROR_MEMORY;
     }
 
@@ -655,7 +621,7 @@ hl_error_t hl_fetch_open_interests(hl_client_t* client,
     interests->count = valid_interests;
 
     cJSON_Delete(json);
-    http_response_free(response);
+    http_response_free(&response);
 
     return HL_SUCCESS;
 }

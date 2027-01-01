@@ -87,25 +87,23 @@ hl_error_t hl_add_margin(hl_client_t* client,
              "%s,\"signature\":\"%s\"}", exchange_request, signature);
 
     // Make request
-    http_response_t* response = NULL;
-    lv3_error_t err = http_client_post_old(client, "/exchange", request_body, NULL, &response);
+    http_response_t response = {0};
+    lv3_error_t err = hl_client_post(client, "/exchange", request_body, &response);
 
-    if (err != LV3_SUCCESS || !response) {
-        if (response) {
-            http_response_free(response);
-        }
+    if (err != LV3_SUCCESS) {
+        http_response_free(&response);
         return HL_ERROR_NETWORK;
     }
 
     // Check response
     hl_error_t result = HL_SUCCESS;
-    if (response->status_code != 200) {
+    if (response.status_code != 200) {
         result = HL_ERROR_API;
-    } else if (strstr(response->body, "\"status\":\"ok\"") == NULL) {
+    } else if (strstr(response.body, "\"status\":\"ok\"") == NULL) {
         result = HL_ERROR_API;
     }
 
-    http_response_free(response);
+    http_response_free(&response);
     return result;
 }
 

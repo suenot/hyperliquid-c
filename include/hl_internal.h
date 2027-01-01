@@ -52,8 +52,22 @@ struct exchange_trader {
 const char* hl_client_get_wallet_address_old(hl_client_t *client);
 const char* hl_client_get_private_key_old(hl_client_t *client);
 bool hl_client_is_testnet_old(hl_client_t *client);
-http_client_t* hl_client_get_http_old(hl_client_t *client);
 pthread_mutex_t* hl_client_get_mutex_old(hl_client_t *client);
+
+/**
+ * @brief POST a JSON body to the API of the client's network
+ *
+ * Every API call goes through this function: it picks the mainnet or testnet
+ * address and holds the client's lock during the request.
+ *
+ * @param client Client handle
+ * @param path "/info" or "/exchange"
+ * @param body JSON text
+ * @param response Response to fill; free it with http_response_free()
+ * @return LV3_SUCCESS when the server answered (check status_code too), or an error code
+ */
+lv3_error_t hl_client_post(hl_client_t *client, const char *path, const char *body,
+                           http_response_t *response);
 
 // Utility functions
 static inline void lv3_string_copy(char *dest, const char *src, size_t dest_size) {
@@ -80,29 +94,6 @@ static inline int64_t lv3_current_time_ms(void) {
     struct timeval tv;
     gettimeofday(&tv, NULL);
     return (int64_t)tv.tv_sec * 1000 + (int64_t)tv.tv_usec / 1000;
-}
-
-// Compatibility wrappers for old http_client functions
-static inline lv3_error_t http_client_get_old(http_client_t *client, const http_request_t *req, http_response_t *resp) {
-    return http_client_get(client, req->url, resp);
-}
-
-static inline lv3_error_t http_client_post_old(http_client_t *client, const http_request_t *req, http_response_t *resp) {
-    return http_client_post(client, req->url, req->body, req->headers, resp);
-}
-
-// Error code mapping (hl_error_t to lv3_error_t)
-static inline int hl_to_lv3_error(lv3_error_t lv3_err) {
-    switch (lv3_err) {
-        case LV3_SUCCESS: return HL_SUCCESS;
-        case LV3_ERROR_INVALID_PARAMS: return HL_ERROR_INVALID_PARAMS;
-        case LV3_ERROR_NETWORK: return HL_ERROR_NETWORK;
-        case LV3_ERROR_HTTP: return HL_ERROR_NETWORK;
-        case LV3_ERROR_JSON: return HL_ERROR_JSON;
-        case LV3_ERROR_EXCHANGE: return HL_ERROR_API;
-        case LV3_ERROR_MEMORY: return HL_ERROR_MEMORY;
-        default: return HL_ERROR_API;
-    }
 }
 
 #ifdef __cplusplus

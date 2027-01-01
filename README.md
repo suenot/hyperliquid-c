@@ -11,10 +11,11 @@ Checked on 2027-01-01:
 | Part | State |
 | --- | --- |
 | Signing of order and cancel actions (Keccak, msgpack, EIP-712) | compiles; hash and signature match the official Python SDK 0.24.1 byte by byte, mainnet and testnet |
-| Types, one HTTP client | compile |
+| Types | compile |
+| HTTP client | one implementation, tested offline: TLS check, timeouts, no redirects |
 | Market data, account data, orders | code exists, does not compile |
 | WebSocket | placeholder, no connection is opened |
-| Tests | `make -f Makefile.test test_minimal test_signing` passes; no other test target builds |
+| Tests | `make -f Makefile.test test_minimal test_signing test_http` passes; no other test target builds |
 | CI | workflows fail while setting up the runners |
 
 ## Contribute

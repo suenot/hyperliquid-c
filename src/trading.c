@@ -63,23 +63,12 @@ static lv3_error_t hyperliquid_make_request(hyperliquid_data_t *data,
         return LV3_ERROR_INVALID_PARAMS;
     }
     
-    // Create request
-    http_request_t request = {0};
-    lv3_string_copy(request.method, "POST", sizeof(request.method));
-    snprintf(request.url, sizeof(request.url), "%s%s", data->base_url, endpoint);
-    
-    // Create headers
-    char headers[512];
-    snprintf(headers, sizeof(headers), "Content-Type: application/json");
-    request.headers = headers;
-    request.timeout_ms = 30000;
-    
-    if (json_body && strlen(json_body) > 0) {
-        request.body = (char*)json_body;
-    }
+    char url[512];
+    snprintf(url, sizeof(url), "%s%s", data->base_url, endpoint);
     
     // Make POST request
-    return http_client_post(data->http_client, &request, response);
+    return http_client_post(data->http_client, url, json_body,
+                            "Content-Type: application/json", response);
 }
 
 /**
@@ -785,11 +774,11 @@ lv3_error_t hyperliquid_trader_create(const char *wallet_address,
     }
     
     // Create HTTP client
-    lv3_error_t result = http_client_create(NULL, &data->http_client);
-    if (result != LV3_SUCCESS) {
+    data->http_client = http_client_create();
+    if (!data->http_client) {
         lv3_free(data);
         lv3_free(trader);
-        return result;
+        return LV3_ERROR_MEMORY;
     }
     
     // Initialize trader
