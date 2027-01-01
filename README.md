@@ -18,7 +18,7 @@ Checked on 2027-01-01:
 | Market data, account data, other order functions | code exists, does not compile |
 | WebSocket | placeholder, no connection is opened |
 | Tests | `make -f Makefile.test test_minimal test_signing test_http test_client test_asset_id` passes; no other test target builds |
-| CI | workflows fail while setting up the runners |
+| CI | red: the Linux jobs stop at the first file that does not compile, the Windows job fails in its setup |
 
 ## Contribute
 
