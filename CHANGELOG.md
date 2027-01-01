@@ -11,8 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). No 
 
 ### Fixed
 - `src/msgpack/serialize.c` and `src/trading_api.c` compile (#8).
+- Order prices and sizes keep all their digits. They go out with up to 8 decimals and without an exponent, like in the official Python SDK; a value that needs more decimals is an error (#29).
 
 ### Added
+- Signing tests: 12 vectors from the official Python SDK 0.24.1, order and cancel actions on mainnet and testnet, hash and signature compared byte by byte (#15).
 - `tests/test_minimal.c`, an offline smoke test of Keccak-256 and of the action hash, checked against the official Python SDK (#8).
 - Draft code, built from the git history (2025-10-06 and 2025-10-07):
   - EIP-712 signing, Keccak and msgpack serialization.

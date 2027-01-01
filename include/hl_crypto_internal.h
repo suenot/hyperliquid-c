@@ -83,4 +83,8 @@ int eip712_agent_struct_hash(const char *source, const uint8_t connection_id[32]
 int eip712_signing_hash(const uint8_t domain_hash[32], const uint8_t struct_hash[32], uint8_t signing_hash_out[32]);
 int eip712_sign_agent(const char *domain_name, uint64_t chain_id, const char *source, const uint8_t connection_id[32], const char *private_key_hex, uint8_t signature_out[65]);
 
+/* Signs the hash of an exchange action (order, cancel) for the selected network.
+ * signature_out is r (32 bytes), s (32 bytes), v (27 or 28). Returns 0 on success. */
+int hl_sign_l1_action(const uint8_t connection_id[32], bool testnet, const char *private_key_hex, uint8_t signature_out[65]);
+
 #endif

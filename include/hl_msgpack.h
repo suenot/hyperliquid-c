@@ -61,6 +61,20 @@ typedef struct {
 } hl_wire_cancel_action_t;
 
 /**
+ * @brief Write a price or a size the way the exchange expects it
+ *
+ * Up to 8 decimals, no exponent, no trailing zeros. The same rules as
+ * float_to_wire() of the official Python SDK: a value that needs more
+ * decimals is an error, it is never rounded.
+ *
+ * @param value Price or size
+ * @param out Output buffer
+ * @param out_size Size of the output buffer
+ * @return 0 on success, -1 if the value cannot be written exactly
+ */
+int hl_format_wire_number(double value, char *out, size_t out_size);
+
+/**
  * @brief Build action hash (connection_id) for Hyperliquid
  * 
  * Serializes action to MessagePack, appends nonce and vault address,

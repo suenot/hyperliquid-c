@@ -28,6 +28,12 @@ test_minimal: $(CORE_OBJS)
 	@echo "Running test..."
 	@./build/bin/test_minimal
 
+.PHONY: test_signing
+test_signing: $(CORE_OBJS)
+	@mkdir -p build/bin
+	$(CC) $(CFLAGS) $(INCLUDES) tests/unit/test_signing_vectors.c $(CORE_OBJS) -o build/bin/test_signing $(LDFLAGS) $(LIBS)
+	@./build/bin/test_signing
+
 .PHONY: test_integration
 test_integration: $(FULL_OBJS)
 	@echo "Building integration test..."
