@@ -11,6 +11,9 @@ build/
 test_minimal
 test_integration
 test_*
+# ... but keep the test sources
+!test_*.c
+!test_*.h
 
 # Compiled executables
 hyperliquid-c

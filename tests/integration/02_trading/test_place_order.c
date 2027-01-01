@@ -15,7 +15,7 @@ test_result_t test_place_limit_order(void) {
     }
 
     // Create a limit order far from market price (should not fill immediately)
-    hl_order_request_api_t order = {
+    hl_order_request_t order = {
         .symbol = "BTC",
         .side = HL_SIDE_BUY,
         .price = 10000.0,  // Very low price, unlikely to fill
@@ -63,7 +63,7 @@ test_result_t test_place_market_order(void) {
     }
 
     // Create a very small market order
-    hl_order_request_api_t order = {
+    hl_order_request_t order = {
         .symbol = "BTC",
         .side = HL_SIDE_BUY,
         .price = 0.0,  // Market order
@@ -108,7 +108,7 @@ test_result_t test_place_invalid_order(void) {
     }
 
     // Create an invalid order (zero quantity)
-    hl_order_request_api_t invalid_order = {
+    hl_order_request_t invalid_order = {
         .symbol = "BTC",
         .side = HL_SIDE_BUY,
         .price = 50000.0,
@@ -139,7 +139,7 @@ test_result_t test_place_invalid_symbol(void) {
     }
 
     // Create order with invalid symbol
-    hl_order_request_api_t invalid_symbol_order = {
+    hl_order_request_t invalid_symbol_order = {
         .symbol = "INVALID_SYMBOL",
         .side = HL_SIDE_BUY,
         .price = 50000.0,

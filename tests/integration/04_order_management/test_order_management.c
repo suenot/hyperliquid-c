@@ -145,7 +145,7 @@ test_result_t test_cancel_order_workflow(void) {
     }
 
     // First, place a limit order that we can cancel
-    hl_order_request_api_t order = {
+    hl_order_request_t order = {
         .symbol = "BTC",
         .side = HL_SIDE_BUY,
         .price = 10000.0,  // Far from market

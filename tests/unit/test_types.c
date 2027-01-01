@@ -10,7 +10,7 @@
  */
 test_result_t test_order_types(void) {
     // Test order request creation
-    hl_order_request_api_t order = {
+    hl_order_request_t order = {
         .symbol = "BTC",
         .side = HL_SIDE_BUY,
         .price = 50000.0,
@@ -104,7 +104,7 @@ test_result_t test_enum_values(void) {
  * @brief Test market order creation
  */
 test_result_t test_market_order_types(void) {
-    hl_order_request_api_t market_order = {
+    hl_order_request_t market_order = {
         .symbol = "ETH",
         .side = HL_SIDE_SELL,
         .price = 0.0,  // Market orders have 0 price
@@ -128,7 +128,7 @@ test_result_t test_market_order_types(void) {
  * @brief Test reduce-only order
  */
 test_result_t test_reduce_only_order_types(void) {
-    hl_order_request_api_t reduce_order = {
+    hl_order_request_t reduce_order = {
         .symbol = "SOL",
         .side = HL_SIDE_SELL,
         .price = 150.0,

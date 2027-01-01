@@ -1,29 +1,30 @@
-#ifndef HYPERLIQUID_ACTION_H
-#define HYPERLIQUID_ACTION_H
+#ifndef HL_MSGPACK_H
+#define HL_MSGPACK_H
 
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
 
 /**
- * @file hyperliquid_action.h
- * @brief Hyperliquid action building and hashing
- * 
- * Implements MessagePack serialization and hashing for Hyperliquid actions
- * following the exchange API specification.
+ * @file hl_msgpack.h
+ * @brief Wire types of exchange actions, their MessagePack form and hash
+ *
+ * The hl_wire_* structs mirror the JSON that goes to the /exchange endpoint,
+ * with its short field names. They are internal. Two public structs look
+ * similar and are not interchangeable with them:
+ * - hl_order_request_t (hyperliquid.h): an order that the user asks for
+ * - hl_order_t (hl_types.h): an order that the exchange returned
  */
 
 /**
- * @brief Order limit type configuration
+ * @brief Limit order options on the wire: {"limit": {"tif": ...}}
  */
 typedef struct {
     const char *tif;  /**< Time in force: "Gtc", "Ioc", "Alo" */
-} hl_limit_t;
+} hl_wire_limit_t;
 
 /**
- * @brief Order request structure (internal MessagePack format)
- *
- * Follows Hyperliquid API format with short field names for MessagePack
+ * @brief One order on the wire, fields in the order in which they are packed
  */
 typedef struct {
     uint32_t a;        /**< Asset ID */
@@ -31,33 +32,33 @@ typedef struct {
     const char *p;     /**< Limit price (string) */
     const char *s;     /**< Size (string) */
     bool r;            /**< Reduce only */
-    hl_limit_t limit;  /**< Limit order config */
-} hl_order_request_t;
+    hl_wire_limit_t limit; /**< Limit order options, packed as "t" */
+} hl_wire_order_t;
 
 /**
- * @brief Order action for placing orders
+ * @brief Action {"type": "order", "orders": [...], "grouping": ...}
  */
 typedef struct {
-    hl_order_request_t *orders; /**< Array of orders */
-    size_t orders_count;      /**< Number of orders */
-    const char *grouping;     /**< Grouping: "na" for normal */
-} hl_order_action_t;
+    const hl_wire_order_t *orders; /**< Array of orders */
+    size_t orders_count;           /**< Number of orders */
+    const char *grouping;          /**< Grouping: "na" for normal */
+} hl_wire_order_action_t;
 
 /**
- * @brief Cancel request structure
+ * @brief One cancel on the wire
  */
 typedef struct {
     uint32_t a;  /**< Asset ID */
     uint64_t o;  /**< Order ID to cancel */
-} hl_cancel_t;
+} hl_wire_cancel_t;
 
 /**
- * @brief Cancel action
+ * @brief Action {"type": "cancel", "cancels": [...]}
  */
 typedef struct {
-    hl_cancel_t *cancels;     /**< Array of cancels */
-    size_t cancels_count;     /**< Number of cancels */
-} hl_cancel_action_t;
+    const hl_wire_cancel_t *cancels; /**< Array of cancels */
+    size_t cancels_count;            /**< Number of cancels */
+} hl_wire_cancel_action_t;
 
 /**
  * @brief Build action hash (connection_id) for Hyperliquid
@@ -66,7 +67,7 @@ typedef struct {
  * then computes Keccak256 hash.
  * 
  * @param action_type "order" or "cancel"
- * @param action_data Pointer to hl_order_action_t or hl_cancel_action_t
+ * @param action_data Pointer to hl_wire_order_action_t or hl_wire_cancel_action_t
  * @param nonce Timestamp in milliseconds
  * @param vault_address Optional vault address (NULL for none)
  * @param connection_id_out Output buffer for 32-byte hash
@@ -91,7 +92,7 @@ int hl_build_action_hash(const char *action_type,
  * @param connection_id_out Output buffer for 32-byte hash
  * @return 0 on success, -1 on error
  */
-int hl_build_order_hash(const hl_order_request_t *orders,
+int hl_build_order_hash(const hl_wire_order_t *orders,
                         size_t orders_count,
                         const char *grouping,
                         uint64_t nonce,
@@ -110,11 +111,10 @@ int hl_build_order_hash(const hl_order_request_t *orders,
  * @param connection_id_out Output buffer for 32-byte hash
  * @return 0 on success, -1 on error
  */
-int hl_build_cancel_hash(const hl_cancel_t *cancels,
+int hl_build_cancel_hash(const hl_wire_cancel_t *cancels,
                          size_t cancels_count,
                          uint64_t nonce,
                          const char *vault_address,
                          uint8_t connection_id_out[32]);
 
-#endif /* HYPERLIQUID_ACTION_H */
-
+#endif /* HL_MSGPACK_H */

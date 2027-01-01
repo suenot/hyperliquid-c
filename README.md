@@ -6,14 +6,15 @@ A C SDK for the [Hyperliquid](https://hyperliquid.xyz) exchange: EIP-712 signing
 
 ## Where it stands
 
-Checked on 2026-12-29:
+Checked on 2027-01-01:
 
 | Part | State |
 | --- | --- |
-| Signing (EIP-712, Keccak), exchange actions, types, one HTTP client | compile; signing is not tested against a reference |
+| Keccak, msgpack action hash | compile; the hash matches the official Python SDK in an offline smoke test |
+| EIP-712 signature, types, one HTTP client | compile; the signature is not tested against a reference |
 | Market data, account data, orders | code exists, does not compile |
 | WebSocket | placeholder, no connection is opened |
-| Tests | no test target builds |
+| Tests | `make -f Makefile.test test_minimal` passes; no other test target builds |
 | CI | workflows fail while setting up the runners |
 
 ## Contribute
@@ -21,7 +22,7 @@ Checked on 2026-12-29:
 Help is welcome, also with your own AI agent.
 
 1. Read the [roadmap](https://github.com/suenot/hyperliquid-c/issues/23): all the work, in order, with dependencies.
-2. Take an issue. Good places to start: [#8](https://github.com/suenot/hyperliquid-c/issues/8), [#14](https://github.com/suenot/hyperliquid-c/issues/14), [#22](https://github.com/suenot/hyperliquid-c/issues/22).
+2. Take an issue. Good places to start: [#14](https://github.com/suenot/hyperliquid-c/issues/14), [#22](https://github.com/suenot/hyperliquid-c/issues/22).
 3. Follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Set up
